@@ -44,6 +44,7 @@ ORDER BY last_at DESC NULLS LAST,c.created_at DESC`;
 // Additive message features; safe to run on every startup.
 await pool.query("ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to_id text");
 await pool.query("ALTER TABLE messages ADD COLUMN IF NOT EXISTS media_id text");
+await pool.query("ALTER TABLE messages ADD COLUMN IF NOT EXISTS edited_at timestamptz");
 await pool.query("CREATE TABLE IF NOT EXISTS chat_media (id text PRIMARY KEY, conversation_id text NOT NULL, owner_id text NOT NULL, file_name text NOT NULL, mime_type text NOT NULL, file_size bigint NOT NULL, data bytea NOT NULL, created_at timestamptz NOT NULL DEFAULT now())");
 await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS verification_company text");
 await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS verification_badge text");
@@ -157,7 +158,7 @@ app.get("/api/chats/:id/messages",auth,async(req,res)=>{
  try{
   const member=await pool.query("UPDATE conversation_members SET last_read_at=now() WHERE conversation_id=$1 AND user_id=$2 RETURNING 1",[req.params.id,req.user.id]);
   if(!member.rowCount)return res.sendStatus(404);
-  const r=await pool.query(`SELECT m.id,m.conversation_id,m.body,m.created_at,m.sender_id,u.username,u.display_name,u.is_verified,m.reply_to_id,m.media_id,(SELECT json_build_object('id',cm.id,'file_name',cm.file_name,'mime_type',cm.mime_type,'file_size',cm.file_size) FROM chat_media cm WHERE cm.id=m.media_id) AS media,
+  const r=await pool.query(`SELECT m.id,m.conversation_id,m.body,m.created_at,m.edited_at,m.sender_id,u.username,u.display_name,u.is_verified,m.reply_to_id,m.media_id,(SELECT json_build_object('id',cm.id,'file_name',cm.file_name,'mime_type',cm.mime_type,'file_size',cm.file_size) FROM chat_media cm WHERE cm.id=m.media_id) AS media,
  (SELECT json_build_object('id',rm.id,'body',rm.body,'sender_id',rm.sender_id,'display_name',ru.display_name) FROM messages rm JOIN users ru ON ru.id=rm.sender_id WHERE rm.id::text=m.reply_to_id) AS reply_to,
  COALESCE((SELECT json_agg(json_build_object('emoji',x.emoji,'count',x.cnt,'mine',x.mine)) FROM (SELECT emoji,count(*)::int cnt,bool_or(user_id=$2) mine FROM message_reactions WHERE message_id=m.id::text GROUP BY emoji) x),'[]'::json) AS reactions,
  COALESCE((SELECT bool_or(cm.user_id<>m.sender_id AND cm.last_read_at>=m.created_at) FROM conversation_members cm WHERE cm.conversation_id=m.conversation_id),false) AS is_read
@@ -190,6 +191,32 @@ app.post("/api/chats/:id/messages",auth,async(req,res)=>{
 
 app.post('/api/chats/:id/media',auth,mediaUpload.single('file'),async(req,res)=>{try{const f=req.file;if(!f)return res.status(400).json({error:'Выбери файл'});const img=f.mimetype.startsWith('image/'),vid=f.mimetype.startsWith('video/');if(!img&&!vid)return res.status(400).json({error:'Только фото и видео'});if(img&&f.size>12*1024*1024)return res.status(413).json({error:'Фото до 12 МБ'});if(vid&&f.size>25*1024*1024)return res.status(413).json({error:'Видео до 25 МБ'});const m=await pool.query('SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND user_id=$2',[req.params.id,req.user.id]);if(!m.rowCount)return res.sendStatus(404);const id=randomUUID(),rawName=String(f.originalname||'media'),name=(rawName.includes('Ð')||rawName.includes('Ñ')?Buffer.from(rawName,'latin1').toString('utf8'):rawName).slice(0,180),caption=String(req.body.caption||'').trim().slice(0,1000);await pool.query('INSERT INTO chat_media(id,conversation_id,owner_id,file_name,mime_type,file_size,data) VALUES($1,$2,$3,$4,$5,$6,$7)',[id,req.params.id,req.user.id,name,f.mimetype,f.size,f.buffer]);const msg=(await pool.query('INSERT INTO messages(conversation_id,sender_id,body,media_id) VALUES($1,$2,$3,$4) RETURNING id,conversation_id,sender_id,body,created_at,media_id',[req.params.id,req.user.id,caption||name,id])).rows[0];msg.media={id,file_name:name,mime_type:f.mimetype,file_size:f.size};msg.username=req.user.username;msg.display_name=req.user.displayName;const members=await pool.query('SELECT user_id FROM conversation_members WHERE conversation_id=$1',[req.params.id]);for(const x of members.rows)io.to('user:'+x.user_id).emit('message',msg);res.status(201).json(msg)}catch(e){console.error(e);res.status(500).json({error:'Не удалось отправить медиа'})}});
 app.get('/api/media/:id',mediaAuth,async(req,res)=>{try{const r=await pool.query('SELECT cm.data,cm.mime_type,cm.file_size FROM chat_media cm JOIN conversation_members m ON m.conversation_id=cm.conversation_id::uuid WHERE cm.id=$1 AND m.user_id=$2',[req.params.id,req.user.id]);if(!r.rowCount)return res.sendStatus(404);const f=r.rows[0];res.setHeader('Content-Type',f.mime_type);res.setHeader('Content-Length',f.file_size);res.setHeader('Cache-Control','private, max-age=86400');res.send(f.data)}catch(e){console.error(e);res.sendStatus(500)}});
+app.patch("/api/chats/:id/messages/:messageId",auth,async(req,res)=>{
+ const body=String(req.body.body||"").trim();
+ if(!body||body.length>10000)return res.status(400).json({error:"Сообщение не должно быть пустым или длиннее 10000 символов"});
+ try{
+  const r=await pool.query("UPDATE messages SET body=$1,edited_at=now() WHERE id::text=$2 AND conversation_id=$3 AND sender_id=$4 RETURNING id,conversation_id,sender_id,body,created_at,edited_at,media_id",[body,req.params.messageId,req.params.id,req.user.id]);
+  if(!r.rowCount)return res.status(404).json({error:"Сообщение не найдено или принадлежит другому пользователю"});
+  const msg=r.rows[0];
+  const members=await pool.query("SELECT user_id FROM conversation_members WHERE conversation_id=$1",[req.params.id]);
+  for(const member of members.rows)io.to("user:"+member.user_id).emit("message:updated",msg);
+  res.json(msg);
+ }catch(e){console.error(e);res.status(500).json({error:"Не удалось изменить сообщение"})}
+});
+app.delete("/api/chats/:id/messages/:messageId",auth,async(req,res)=>{
+ try{
+  const found=await pool.query("SELECT id,media_id FROM messages WHERE id::text=$1 AND conversation_id=$2 AND sender_id=$3",[req.params.messageId,req.params.id,req.user.id]);
+  if(!found.rowCount)return res.status(404).json({error:"Сообщение не найдено или принадлежит другому пользователю"});
+  const mediaId=found.rows[0].media_id;
+  await pool.query("DELETE FROM message_reactions WHERE message_id=$1",[req.params.messageId]);
+  await pool.query("DELETE FROM messages WHERE id=$1",[found.rows[0].id]);
+  if(mediaId)await pool.query("DELETE FROM chat_media WHERE id=$1 AND NOT EXISTS(SELECT 1 FROM messages WHERE media_id=$1)",[mediaId]);
+  const payload={conversation_id:req.params.id,message_id:req.params.messageId};
+  const members=await pool.query("SELECT user_id FROM conversation_members WHERE conversation_id=$1",[req.params.id]);
+  for(const member of members.rows)io.to("user:"+member.user_id).emit("message:deleted",payload);
+  res.json({ok:true,...payload});
+ }catch(e){console.error(e);res.status(500).json({error:"Не удалось удалить сообщение"})}
+});
 app.post("/api/chats/:id/messages/:messageId/reactions",auth,async(req,res)=>{
  const emoji=String(req.body.emoji||"").trim();
  if(!["👍","❤️","🔥","😂","😮","😢","👏","🎉"].includes(emoji))return res.status(400).json({error:"Недопустимая реакция"});
