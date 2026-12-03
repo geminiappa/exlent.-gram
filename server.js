@@ -156,7 +156,7 @@ app.get("/api/chats/:id/messages",auth,async(req,res)=>{
  try{
   const member=await pool.query("UPDATE conversation_members SET last_read_at=now() WHERE conversation_id=$1 AND user_id=$2 RETURNING 1",[req.params.id,req.user.id]);
   if(!member.rowCount)return res.sendStatus(404);
-  const r=await pool.query(`SELECT m.id,m.conversation_id,m.body,m.created_at,m.sender_id,u.username,u.display_name,u.is_verified,m.reply_to_id,
+  const r=await pool.query(`SELECT m.id,m.conversation_id,m.body,m.created_at,m.sender_id,u.username,u.display_name,u.is_verified,m.reply_to_id,m.media_id,(SELECT json_build_object('id',cm.id,'file_name',cm.file_name,'mime_type',cm.mime_type,'file_size',cm.file_size) FROM chat_media cm WHERE cm.id=m.media_id) AS media,
  (SELECT json_build_object('id',rm.id,'body',rm.body,'sender_id',rm.sender_id,'display_name',ru.display_name) FROM messages rm JOIN users ru ON ru.id=rm.sender_id WHERE rm.id::text=m.reply_to_id) AS reply_to,
  COALESCE((SELECT json_agg(json_build_object('emoji',x.emoji,'count',x.cnt,'mine',x.mine)) FROM (SELECT emoji,count(*)::int cnt,bool_or(user_id=$2) mine FROM message_reactions WHERE message_id=m.id::text GROUP BY emoji) x),'[]'::json) AS reactions,
  COALESCE((SELECT bool_or(cm.user_id<>m.sender_id AND cm.last_read_at>=m.created_at) FROM conversation_members cm WHERE cm.conversation_id=m.conversation_id),false) AS is_read
