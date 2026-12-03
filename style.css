@@ -137,3 +137,40 @@ html,body,#root{width:100%;height:100%;min-height:100%;margin:0;padding:0;overfl
  .sidebar{width:100%;flex:1}
 }
 @media(min-width:761px){.conversation-head{position:relative}.messages{scroll-behavior:smooth}}
+
+
+/* exlent. iPhone-inspired conversation refresh */
+.app-shell{background:#0c151e;color:#f4f7fb}
+.conversation{background:#101a24!important;min-width:0}
+.conversation-head{background:rgba(26,40,53,.96)!important;border-bottom:1px solid rgba(255,255,255,.06)!important}
+.messages{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:22px clamp(12px,3vw,38px)!important;background-color:#101a24!important;background-image:radial-gradient(rgba(155,190,215,.045) .7px,transparent .7px)!important;background-size:22px 22px!important;overflow-y:auto;overscroll-behavior:contain}
+.message{position:relative;max-width:min(74%,560px);min-width:76px;padding:9px 12px 6px!important;margin:0 0 2px!important;background:#202f3d!important;border:1px solid rgba(255,255,255,.035)!important;border-radius:18px 18px 18px 5px!important;color:#f2f6fa;box-shadow:0 2px 5px #0002}
+.message.mine{align-self:flex-end;background:#287fb5!important;border-radius:18px 18px 5px 18px!important;color:#fff}
+.message-body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.45}
+.message time{display:block;text-align:right;font-size:10px;color:#a8bac9;margin-top:4px}
+.message.mine time{color:#d4ebfb}
+.message-tools{display:flex;justify-content:flex-end;gap:4px;opacity:.0;transition:opacity .15s}
+.message:hover .message-tools,.message:focus-within .message-tools{opacity:1}
+.message-tools button{background:rgba(8,18,27,.16);color:#d8e9f5;border-radius:9px;padding:3px 7px;font-size:13px}
+.reaction-list{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+.reaction{border:1px solid rgba(255,255,255,.14);background:#263e50;color:#fff;border-radius:15px;padding:3px 8px;font-size:12px}
+.reaction.mine-reaction{background:#285e82;border-color:#70baf0}
+.reply-quote{display:flex;flex-direction:column;gap:3px;border-left:3px solid #83c6f3;background:rgba(5,15,25,.18);border-radius:5px;padding:5px 8px;margin-bottom:7px;max-width:100%;overflow:hidden}
+.reply-quote b{font-size:11px;color:#9bd1f7}
+.reply-quote span{font-size:12px;color:#c4d2de;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.composer{position:relative;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:9px 14px max(12px,env(safe-area-inset-bottom))!important;padding:7px 8px!important;border-radius:23px!important;background:rgba(28,43,57,.97)!important;border:1px solid rgba(255,255,255,.09)!important;box-shadow:0 7px 25px #0003}
+.composer input{flex:1;min-width:0;background:transparent;color:#f3f7fa;border:0;outline:0;padding:9px 5px;font-size:14px}
+.composer input::placeholder{color:#8296a8}
+.composer .attach,.composer .send{width:42px;height:42px;flex:0 0 42px;border-radius:50%;background:#2a4052;color:#c8e2f5}
+.composer .send{background:linear-gradient(145deg,#4aa4df,#267cb6);color:#fff;font-size:21px}
+.replying-bar{order:-1;flex:0 0 100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border-left:3px solid #65b5ed;background:#1b3040;border-radius:9px}
+.replying-bar span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.replying-bar b{font-size:11px;color:#9bd1f7}
+.replying-bar small{font-size:12px;color:#bdcbd7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.replying-bar button{background:transparent;color:#d7e4ed;font-size:20px}
+@media(max-width:760px){
+ .messages{padding:15px 10px!important;gap:7px}
+ .message{max-width:86%;padding:8px 10px 5px!important}
+ .message-tools{opacity:1}
+ .composer{margin:6px 8px max(8px,env(safe-area-inset-bottom))!important}
+}
