@@ -1,14 +1,137 @@
-import express from "express";import cors from "cors";import pg from "pg";import bcrypt from "bcryptjs";import jwt from "jsonwebtoken";import{createServer}from"node:http";import{Server}from"socket.io";import path from"path";import{fileURLToPath}from"node:url";
-const dir=path.dirname(fileURLToPath(import.meta.url)),app=express(),http=createServer(app),io=new Server(http,{cors:{origin:true}}),pool=new pg.Pool({connectionString:process.env.DATABASE_URL,ssl:{rejectUnauthorized:false}}),secret=process.env.JWT_SECRET;
-if(!process.env.DATABASE_URL||!secret)throw Error("DATABASE_URL and JWT_SECRET required");app.use(cors());app.use(express.json());
-const auth=(q,s,n)=>{try{q.user=jwt.verify((q.headers.authorization||"").replace(/^Bearer /,""),secret);n()}catch{s.status(401).json({error:"Требуется вход"})}},makeToken=u=>jwt.sign({id:u.id,username:u.username,displayName:u.display_name},secret,{expiresIn:"30d"});
-app.get("/api/health",async(q,s)=>{try{await pool.query("SELECT 1");s.json({ok:true,app:"exlent."})}catch{s.status(503).json({ok:false})}});
-app.post("/api/auth/register",async(q,s)=>{try{const username=String(q.body.username||"").trim().toLowerCase().replace(/^@/,""),name=String(q.body.displayName||username).trim(),password=String(q.body.password||"");if(!/^[a-z0-9_]{3,32}$/.test(username)||!name||name.length>64||password.length<8)return s.status(400).json({error:"Проверь username, имя и пароль (от 8 символов)"});const hash=await bcrypt.hash(password,12),r=await pool.query("INSERT INTO users(username,display_name,password_hash) VALUES($1,$2,$3) RETURNING id,username,display_name,avatar_url",[username,name,hash]);s.status(201).json({token:makeToken(r.rows[0]),user:r.rows[0]})}catch(e){s.status(e.code==="23505"?409:500).json({error:e.code==="23505"?"Username уже занят":"Ошибка регистрации"})}});
-app.post("/api/auth/login",async(q,s)=>{const u=String(q.body.username||"").trim().toLowerCase().replace(/^@/,""),r=await pool.query("SELECT * FROM users WHERE username=$1",[u]);if(!r.rows[0]||!await bcrypt.compare(String(q.body.password||""),r.rows[0].password_hash))return s.status(401).json({error:"Неверный username или пароль"});s.json({token:makeToken(r.rows[0]),user:r.rows[0]})});
-app.get("/api/me",auth,async(q,s)=>{const r=await pool.query("SELECT id,username,display_name,avatar_url FROM users WHERE id=$1",[q.user.id]);s.json(r.rows[0]||null)});
-app.get("/api/chats",auth,async(q,s)=>{const sql="SELECT c.id,c.title,c.is_group,(SELECT json_build_object('id',u.id,'username',u.username,'display_name',u.display_name,'avatar_url',u.avatar_url) FROM conversation_members cm2 JOIN users u ON u.id=cm2.user_id WHERE cm2.conversation_id=c.id AND u.id<>$1 LIMIT 1) peer,(SELECT body FROM messages m WHERE m.conversation_id=c.id ORDER BY created_at DESC LIMIT 1) last_message,(SELECT created_at FROM messages m WHERE m.conversation_id=c.id ORDER BY created_at DESC LIMIT 1) last_at FROM conversations c JOIN conversation_members cm ON cm.conversation_id=c.id WHERE cm.user_id=$1 ORDER BY last_at DESC NULLS LAST,c.created_at DESC";s.json((await pool.query(sql,[q.user.id])).rows)});
-app.post("/api/chats/direct",auth,async(q,s)=>{const name=String(q.body.username||"").trim().toLowerCase().replace(/^@/,""),client=await pool.connect();try{await client.query("BEGIN");const f=await client.query("SELECT id FROM users WHERE username=$1",[name]);if(!f.rows[0]){await client.query("ROLLBACK");return s.status(404).json({error:"Пользователь не найден"})}if(f.rows[0].id===q.user.id){await client.query("ROLLBACK");return s.status(400).json({error:"Нельзя написать самому себе"})}const ex=await client.query("SELECT c.id FROM conversations c JOIN conversation_members a ON a.conversation_id=c.id AND a.user_id=$1 JOIN conversation_members b ON b.conversation_id=c.id AND b.user_id=$2 WHERE c.is_group=false LIMIT 1",[q.user.id,f.rows[0].id]);let id=ex.rows[0]?.id;if(!id){id=(await client.query("INSERT INTO conversations DEFAULT VALUES RETURNING id")).rows[0].id;await client.query("INSERT INTO conversation_members(conversation_id,user_id) VALUES($1,$2),($1,$3)",[id,q.user.id,f.rows[0].id])}await client.query("COMMIT");s.json({id})}catch{await client.query("ROLLBACK");s.status(500).json({error:"Не удалось создать чат"})}finally{client.release()}});
-app.get("/api/chats/:id/messages",auth,async(q,s)=>{const m=await pool.query("SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND user_id=$2",[q.params.id,q.user.id]);if(!m.rowCount)return s.sendStatus(404);s.json((await pool.query("SELECT m.id,m.body,m.created_at,m.sender_id,u.username,u.display_name FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.conversation_id=$1 ORDER BY m.created_at DESC LIMIT 100",[q.params.id])).rows.reverse())});
-app.post("/api/chats/:id/messages",auth,async(q,s)=>{const body=String(q.body.body||"").trim();if(!body||body.length>10000)return s.status(400).json({error:"Пустое или слишком длинное сообщение"});const m=await pool.query("SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND user_id=$2",[q.params.id,q.user.id]);if(!m.rowCount)return s.sendStatus(404);const msg=(await pool.query("INSERT INTO messages(conversation_id,sender_id,body) VALUES($1,$2,$3) RETURNING id,conversation_id,sender_id,body,created_at",[q.params.id,q.user.id,body])).rows[0];msg.username=q.user.username;msg.display_name=q.user.displayName;io.to(q.params.id).emit("message",msg);s.status(201).json(msg)});
-io.use((sock,next)=>{try{sock.user=jwt.verify(sock.handshake.auth?.token,secret);next()}catch{next(Error("unauthorized"))}});io.on("connection",sock=>sock.on("join",async id=>{const r=await pool.query("SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND user_id=$2",[id,sock.user.id]);if(r.rowCount)sock.join(id)}));
-app.use(express.static(path.join(dir,"dist")));app.get("*",(q,s)=>s.sendFile(path.join(dir,"dist","index.html")));http.listen(process.env.PORT||10000,"0.0.0.0",()=>console.log("exlent. online"));
+import express from "express";
+import cors from "cors";
+import pg from "pg";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import { createServer } from "node:http";
+import { Server } from "socket.io";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const dir=path.dirname(fileURLToPath(import.meta.url));
+const app=express();
+const http=createServer(app);
+const io=new Server(http,{cors:{origin:true}});
+const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,ssl:{rejectUnauthorized:false},max:10});
+const secret=process.env.JWT_SECRET;
+if(!process.env.DATABASE_URL||!secret) throw Error("DATABASE_URL and JWT_SECRET required");
+app.use(cors());
+app.use(express.json({limit:"1mb"}));
+
+const auth=(req,res,next)=>{
+  try{req.user=jwt.verify((req.headers.authorization||"").replace(/^Bearer /,""),secret);next()}
+  catch{return res.status(401).json({error:"Требуется вход"})}
+};
+const makeToken=u=>jwt.sign({id:u.id,username:u.username,displayName:u.display_name},secret,{expiresIn:"30d"});
+const safeUser="id,username,display_name,avatar_url";
+const chatSql=`
+SELECT c.id,c.title,c.is_group,c.created_at,
+ (SELECT json_build_object('id',u.id,'username',u.username,'display_name',u.display_name,'avatar_url',u.avatar_url)
+  FROM conversation_members other JOIN users u ON u.id=other.user_id
+  WHERE other.conversation_id=c.id AND other.user_id<>$1 LIMIT 1) peer,
+ (SELECT body FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) last_message,
+ (SELECT created_at FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) last_at,
+ (SELECT count(*)::int FROM messages m WHERE m.conversation_id=c.id AND m.sender_id<>$1 AND m.created_at>cm.last_read_at) unread_count
+FROM conversations c JOIN conversation_members cm ON cm.conversation_id=c.id
+WHERE cm.user_id=$1
+ORDER BY last_at DESC NULLS LAST,c.created_at DESC`;
+
+app.get("/api/health",async(req,res)=>{try{await pool.query("SELECT 1");res.json({ok:true,app:"exlent."})}catch{res.status(503).json({ok:false})}});
+app.post("/api/auth/register",async(req,res)=>{
+ try{
+  const username=String(req.body.username||"").trim().toLowerCase().replace(/^@/,"");
+  const name=String(req.body.displayName||username).trim();
+  const password=String(req.body.password||"");
+  if(!/^[a-z0-9_]{3,32}$/.test(username)||!name||name.length>64||password.length<8)return res.status(400).json({error:"Проверь username, имя и пароль (от 8 символов)"});
+  const hash=await bcrypt.hash(password,12);
+  const r=await pool.query("INSERT INTO users(username,display_name,password_hash) VALUES($1,$2,$3) RETURNING "+safeUser,[username,name,hash]);
+  res.status(201).json({token:makeToken(r.rows[0]),user:r.rows[0]});
+ }catch(e){res.status(e.code==="23505"?409:500).json({error:e.code==="23505"?"Username уже занят":"Ошибка регистрации"})}
+});
+app.post("/api/auth/login",async(req,res)=>{
+ try{
+  const username=String(req.body.username||"").trim().toLowerCase().replace(/^@/,"");
+  const r=await pool.query("SELECT * FROM users WHERE lower(username)=lower($1)",[username]);
+  if(!r.rows[0]||!await bcrypt.compare(String(req.body.password||""),r.rows[0].password_hash))return res.status(401).json({error:"Неверный username или пароль"});
+  res.json({token:makeToken(r.rows[0]),user:r.rows[0]});
+ }catch{res.status(500).json({error:"Ошибка входа"})}
+});
+app.get("/api/me",auth,async(req,res)=>{const r=await pool.query("SELECT "+safeUser+" FROM users WHERE id=$1",[req.user.id]);res.json(r.rows[0]||null)});
+
+// Search the real users table by any part of username or display name.
+app.get("/api/users/search",auth,async(req,res)=>{
+ const q=String(req.query.q||"").trim().replace(/^@/,"").slice(0,50);
+ if(!q)return res.json([]);
+ try{
+  const pattern="%"+q.replace(/[\\%_]/g,"\\$&")+"%";
+  const r=await pool.query("SELECT "+safeUser+" FROM users WHERE id<>$1 AND (username ILIKE $2 ESCAPE '\\\\' OR display_name ILIKE $2 ESCAPE '\\\\') ORDER BY CASE WHEN lower(username)=lower($3) THEN 0 WHEN lower(username) LIKE lower($4) THEN 1 ELSE 2 END,display_name LIMIT 20",[req.user.id,pattern,q,q+"%"]);
+  res.json(r.rows);
+ }catch(e){console.error("user search",e);res.status(500).json({error:"Не удалось выполнить поиск"})}
+});
+app.get("/api/chats",auth,async(req,res)=>{try{res.json((await pool.query(chatSql,[req.user.id])).rows)}catch(e){console.error(e);res.status(500).json({error:"Не удалось загрузить чаты"})}});
+app.post("/api/chats/direct",auth,async(req,res)=>{
+ const username=String(req.body.username||"").trim().toLowerCase().replace(/^@/,"");
+ const client=await pool.connect();
+ try{
+  await client.query("BEGIN");
+  const found=await client.query("SELECT id FROM users WHERE lower(username)=lower($1)",[username]);
+  if(!found.rows[0]){await client.query("ROLLBACK");return res.status(404).json({error:"Пользователь не найден"})}
+  const peerId=found.rows[0].id;
+  if(peerId===req.user.id){await client.query("ROLLBACK");return res.status(400).json({error:"Нельзя написать самому себе"})}
+  const lockKey=[req.user.id,peerId].sort().join(":");
+  await client.query("SELECT pg_advisory_xact_lock(hashtext($1))",[lockKey]);
+  const existing=await client.query(`SELECT c.id FROM conversations c
+    JOIN conversation_members a ON a.conversation_id=c.id AND a.user_id=$1
+    JOIN conversation_members b ON b.conversation_id=c.id AND b.user_id=$2
+    WHERE c.is_group=false AND (SELECT count(*) FROM conversation_members z WHERE z.conversation_id=c.id)=2
+    LIMIT 1`,[req.user.id,peerId]);
+  let id=existing.rows[0]?.id;
+  if(!id){
+   id=(await client.query("INSERT INTO conversations DEFAULT VALUES RETURNING id")).rows[0].id;
+   await client.query("INSERT INTO conversation_members(conversation_id,user_id) VALUES($1,$2),($1,$3)",[id,req.user.id,peerId]);
+  }
+  await client.query("COMMIT");
+  io.to("user:"+req.user.id).to("user:"+peerId).emit("chats:updated");
+  res.json({id});
+ }catch(e){await client.query("ROLLBACK");console.error(e);res.status(500).json({error:"Не удалось создать чат"})}
+ finally{client.release()}
+});
+app.get("/api/chats/:id/messages",auth,async(req,res)=>{
+ try{
+  const member=await pool.query("UPDATE conversation_members SET last_read_at=now() WHERE conversation_id=$1 AND user_id=$2 RETURNING 1",[req.params.id,req.user.id]);
+  if(!member.rowCount)return res.sendStatus(404);
+  const r=await pool.query("SELECT m.id,m.conversation_id,m.body,m.created_at,m.sender_id,u.username,u.display_name FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.conversation_id=$1 ORDER BY m.created_at DESC LIMIT 100",[req.params.id]);
+  io.to("user:"+req.user.id).emit("chats:updated");
+  res.json(r.rows.reverse());
+ }catch(e){console.error(e);res.status(500).json({error:"Не удалось загрузить сообщения"})}
+});
+app.post("/api/chats/:id/read",auth,async(req,res)=>{
+ const r=await pool.query("UPDATE conversation_members SET last_read_at=now() WHERE conversation_id=$1 AND user_id=$2 RETURNING 1",[req.params.id,req.user.id]);
+ if(!r.rowCount)return res.sendStatus(404);
+ io.to("user:"+req.user.id).emit("chats:updated");
+ res.json({ok:true});
+});
+app.post("/api/chats/:id/messages",auth,async(req,res)=>{
+ const body=String(req.body.body||"").trim();
+ if(!body||body.length>10000)return res.status(400).json({error:"Пустое или слишком длинное сообщение"});
+ try{
+  const members=await pool.query("SELECT user_id FROM conversation_members WHERE conversation_id=$1",[req.params.id]);
+  if(!members.rowCount||!members.rows.some(m=>m.user_id===req.user.id))return res.sendStatus(404);
+  const msg=(await pool.query("INSERT INTO messages(conversation_id,sender_id,body) VALUES($1,$2,$3) RETURNING id,conversation_id,sender_id,body,created_at",[req.params.id,req.user.id,body])).rows[0];
+  msg.username=req.user.username;msg.display_name=req.user.displayName;
+  for(const member of members.rows)io.to("user:"+member.user_id).emit("message",msg);
+  res.status(201).json(msg);
+ }catch(e){console.error(e);res.status(500).json({error:"Не удалось отправить сообщение"})}
+});
+
+io.use((socket,next)=>{try{socket.user=jwt.verify(socket.handshake.auth?.token,secret);next()}catch{next(Error("unauthorized"))}});
+io.on("connection",async socket=>{
+ socket.join("user:"+socket.user.id);
+ try{
+  const rooms=await pool.query("SELECT conversation_id FROM conversation_members WHERE user_id=$1",[socket.user.id]);
+  for(const row of rooms.rows)socket.join(row.conversation_id);
+ }catch(e){console.error("socket rooms",e)}
+});
+app.use(express.static(path.join(dir,"dist")));
+app.get("*",(req,res)=>res.sendFile(path.join(dir,"dist","index.html")));
+http.listen(process.env.PORT||10000,"0.0.0.0",()=>console.log("exlent. online"));
