@@ -384,3 +384,39 @@ html,body,#root{width:100%;height:100%;min-height:100%;margin:0;padding:0;overfl
 .media-viewer img{max-width:100%;max-height:90dvh;object-fit:contain}
 .media-viewer>button{position:absolute;right:20px;top:20px}
 @media(max-width:640px){.media-attachment{max-width:min(76vw,340px)}.chat-video{max-width:100%;max-height:280px}.media-editor{border-radius:22px;padding:13px}.media-editor-preview{height:42dvh}.media-modal-backdrop{padding:10px}.media-edit-tools button{padding:9px 11px}}
+
+/* Exlent interaction motion system */
+button,.chat-row,.person-result,.message,.modal,.media-editor,.drawer,.profile-modal{ -webkit-tap-highlight-color:transparent }
+button{transition:transform .16s cubic-bezier(.2,.8,.2,1),background-color .18s ease,color .18s ease,box-shadow .18s ease,opacity .18s ease}
+button:active:not(:disabled){transform:scale(.955)}
+button:disabled{cursor:default;opacity:.58}
+.chat-row,.person-result,.story,.message-tools button,.reaction,.drawer-item{animation:exlent-enter .24s ease both}
+.chat-row:hover,.person-result:hover{transform:translateX(2px)}
+.message-wrap{animation:message-arrive .26s cubic-bezier(.18,.75,.25,1) both;transform-origin:bottom}
+.message{transition:box-shadow .2s ease,transform .2s ease}
+.message-wrap:hover .message{box-shadow:0 5px 20px #00000012}
+.send{display:grid;place-items:center;transition:transform .18s ease,background .18s ease,opacity .18s ease}
+.send:not(:disabled):hover{transform:translateY(-2px);box-shadow:0 5px 16px #2588c955}
+.send.is-sending{pointer-events:none}
+.button-spinner,.mini-spinner{width:17px;height:17px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;display:inline-block;animation:exlent-spin .7s linear infinite}
+.global-action-progress{position:fixed;z-index:2000;top:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:10px 16px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--text);box-shadow:0 10px 35px #0003;font-size:12px;font-weight:600;white-space:nowrap;animation:progress-pop .2s ease both}
+.global-action-progress .mini-spinner{width:14px;height:14px;color:var(--accent)}
+.primary{position:relative;overflow:hidden;transition:transform .16s ease,box-shadow .2s ease,opacity .2s ease}
+.primary:not(:disabled):hover{box-shadow:0 8px 24px #0002;transform:translateY(-1px)}
+.primary:active{transform:scale(.98)}
+.search-results,.chat-list{scroll-behavior:smooth}
+.modal-backdrop,.media-modal-backdrop,.media-viewer{animation:veil-in .18s ease both}
+.modal,.media-editor{animation:modal-rise .24s cubic-bezier(.2,.8,.2,1) both}
+.avatar img,.chat-photo{transition:transform .25s ease,filter .25s ease}
+.chat-photo:hover{filter:brightness(1.04)}
+.reaction,.reaction-picker button{transition:transform .16s ease,background .18s ease}
+.reaction:active,.reaction-picker button:active{transform:scale(1.15)}
+input,textarea,select{transition:border-color .18s ease,box-shadow .18s ease}
+input:focus,textarea:focus,select:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+@keyframes exlent-spin{to{transform:rotate(360deg)}}
+@keyframes exlent-enter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes message-arrive{from{opacity:0;transform:translateY(10px) scale(.975)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes progress-pop{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes veil-in{from{opacity:0}to{opacity:1}}
+@keyframes modal-rise{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
