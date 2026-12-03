@@ -7,6 +7,7 @@ import { createServer } from "node:http";
 import { Server } from "socket.io";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { timingSafeEqual } from "node:crypto";
 
 const dir=path.dirname(fileURLToPath(import.meta.url));
 const app=express();
@@ -22,11 +23,12 @@ const auth=(req,res,next)=>{
   try{req.user=jwt.verify((req.headers.authorization||"").replace(/^Bearer /,""),secret);next()}
   catch{return res.status(401).json({error:"Требуется вход"})}
 };
+const panelAuth=(req,res,next)=>{const expected=process.env.PANEL_ADMIN_KEY||"";const supplied=String(req.headers["x-panel-key"]||"");if(!expected)return res.status(503).json({error:"Панель не настроена: добавьте PANEL_ADMIN_KEY в переменные Render"});const a=Buffer.from(expected),b=Buffer.from(supplied);if(a.length!==b.length||!timingSafeEqual(a,b))return res.status(401).json({error:"Неверный ключ доступа"});next()};
 const makeToken=u=>jwt.sign({id:u.id,username:u.username,displayName:u.display_name},secret,{expiresIn:"30d"});
-const safeUser="id,username,display_name,avatar_url,bio,is_verified";
+const safeUser="id,username,display_name,avatar_url,bio,is_verified,verification_company,verification_badge";
 const chatSql=`
 SELECT c.id,c.title,c.is_group,c.created_at,
- (SELECT json_build_object('id',u.id,'username',u.username,'display_name',u.display_name,'avatar_url',u.avatar_url,'bio',u.bio,'is_verified',u.is_verified)
+ (SELECT json_build_object('id',u.id,'username',u.username,'display_name',u.display_name,'avatar_url',u.avatar_url,'bio',u.bio,'is_verified',u.is_verified,'verification_company',u.verification_company,'verification_badge',u.verification_badge)
   FROM conversation_members other JOIN users u ON u.id=other.user_id
   WHERE other.conversation_id=c.id AND other.user_id<>$1 LIMIT 1) peer,
  (SELECT body FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) last_message,
@@ -38,6 +40,8 @@ ORDER BY last_at DESC NULLS LAST,c.created_at DESC`;
 
 // Additive message features; safe to run on every startup.
 await pool.query("ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to_id text");
+await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS verification_company text");
+await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS verification_badge text");
 await pool.query(`CREATE TABLE IF NOT EXISTS message_reactions (
  message_id text NOT NULL,
  user_id text NOT NULL,
@@ -84,7 +88,7 @@ app.get("/api/resolve/:username",auth,async(req,res)=>{
  const username=String(req.params.username||"").trim().replace(/^@/,"").toLowerCase();
  if(!/^[a-z0-9_]{3,32}$/.test(username))return res.status(400).json({error:"Некорректная ссылка"});
  try{
-  const u=await pool.query("SELECT id,'user' AS entity_type,username,display_name AS title,bio AS description,avatar_url,created_at FROM users WHERE lower(username)=lower($1)",[username]);
+  const u=await pool.query("SELECT id,'user' AS entity_type,username,display_name AS title,bio AS description,avatar_url,created_at,is_verified,verification_company,verification_badge FROM users WHERE lower(username)=lower($1)",[username]);
   if(u.rows[0])return res.json(u.rows[0]);
   const e=await pool.query("SELECT id,entity_type,username,title,description,avatar_url,created_at FROM public_entities WHERE lower(username)=lower($1)",[username]);
   if(e.rows[0])return res.json(e.rows[0]);
@@ -109,9 +113,9 @@ app.get("/api/users/search",auth,async(req,res)=>{
  try{
   const pattern="%"+q+"%";
   const r=await pool.query(`SELECT * FROM (
-   SELECT id,'user'::text AS entity_type,username,display_name AS title,bio AS description,avatar_url,is_verified FROM users WHERE id<>$1 AND (username ILIKE $2 OR display_name ILIKE $2)
+   SELECT id,'user'::text AS entity_type,username,display_name AS title,bio AS description,avatar_url,is_verified,verification_company,verification_badge FROM users WHERE id<>$1 AND (username ILIKE $2 OR display_name ILIKE $2)
    UNION ALL
-   SELECT id,entity_type,username,title,description,avatar_url,is_verified FROM public_entities WHERE username ILIKE $2 OR title ILIKE $2
+   SELECT id,entity_type,username,title,description,avatar_url,is_verified,NULL::text AS verification_company,NULL::text AS verification_badge FROM public_entities WHERE username ILIKE $2 OR title ILIKE $2
   ) found ORDER BY CASE WHEN lower(username)=lower($3) THEN 0 WHEN lower(username) LIKE lower($4) THEN 1 ELSE 2 END,title LIMIT 25`,[req.user.id,pattern,q,q+"%"]);
   res.json(r.rows);
  }catch(e){console.error("entity search",e);res.status(500).json({error:"Не удалось выполнить поиск"})}
@@ -205,6 +209,12 @@ io.on("connection",async socket=>{
   for(const row of rooms.rows)socket.join(row.conversation_id);
  }catch(e){console.error("socket rooms",e)}
 });
+app.get("/api/panel/users",panelAuth,async(req,res)=>{const q=String(req.query.q||"").trim().replace(/^@/,"").slice(0,60);if(!q)return res.json([]);try{const like="%"+q+"%";const r=await pool.query("SELECT id,username,display_name,avatar_url,bio,is_verified,verification_company,verification_badge,created_at FROM users WHERE username ILIKE $1 OR display_name ILIKE $1 OR id::text ILIKE $1 ORDER BY CASE WHEN lower(username)=lower($2) THEN 0 WHEN lower(username) LIKE lower($3) THEN 1 ELSE 2 END,display_name LIMIT 40",[like,q,q+"%"]);res.json(r.rows)}catch(e){console.error(e);res.status(500).json({error:"Не удалось найти аккаунты"})}});
+app.put("/api/panel/users/:id/verification",panelAuth,async(req,res)=>{const company=String(req.body.company||"").trim().slice(0,60),badge=String(req.body.badge||"").trim();if(!company||!["official","business","creator"].includes(badge))return res.status(400).json({error:"Выберите компанию и значок"});try{const r=await pool.query("UPDATE users SET is_verified=true,verification_company=$1,verification_badge=$2 WHERE id::text=$3 RETURNING "+safeUser,[company,badge,req.params.id]);if(!r.rowCount)return res.status(404).json({error:"Аккаунт не найден"});io.emit("profile:updated",r.rows[0]);res.json(r.rows[0])}catch(e){console.error(e);res.status(500).json({error:"Не удалось выдать верификацию"})}});
+app.delete("/api/panel/users/:id/verification",panelAuth,async(req,res)=>{try{const r=await pool.query("UPDATE users SET is_verified=false,verification_company=NULL,verification_badge=NULL WHERE id::text=$1 RETURNING "+safeUser,[req.params.id]);if(!r.rowCount)return res.status(404).json({error:"Аккаунт не найден"});io.emit("profile:updated",r.rows[0]);res.json(r.rows[0])}catch(e){console.error(e);res.status(500).json({error:"Не удалось отозвать верификацию"})}});
+app.get("/control",(req,res)=>res.sendFile(path.join(dir,"control","index.html")));
+
+app.use("/control",express.static(path.join(dir,"control")));
 app.use(express.static(path.join(dir,"dist")));
 app.get("*",(req,res)=>res.sendFile(path.join(dir,"dist","index.html")));
 http.listen(process.env.PORT||10000,"0.0.0.0",()=>console.log("exlent. online"));
