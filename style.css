@@ -58,3 +58,35 @@ html,body,#root{width:100%;height:100%;min-height:100%;margin:0;padding:0;overfl
 .drawer-status{display:block;background:transparent;color:var(--accent);font-size:12px;padding:5px 0}
 .drawer .copy-link{padding:5px 0}
 @media(max-width:760px){.search-results{top:105px;left:10px;right:10px}.modal{padding:26px 20px;border-radius:22px}.profile-large{width:92px;height:92px}.profile-head{gap:8px}.profile-head .avatar{width:42px;height:42px}}
+
+
+/* Telegram-inspired profile detail panel */
+.profile-backdrop{padding:9px;align-items:stretch;justify-content:flex-end}
+.profile-panel{width:min(100%,392px);height:100%;max-height:900px;overflow:auto;border-radius:15px;background:var(--panel);color:var(--text);box-shadow:0 22px 75px #0008;display:flex;flex-direction:column;animation:profileSlide .22s ease}
+@keyframes profileSlide{from{transform:translateX(22px);opacity:.7}to{transform:translateX(0);opacity:1}}
+.profile-cover{min-height:183px;background:#222f3d;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;padding:24px 20px 20px}
+.profile-edit,.profile-dismiss{position:absolute;top:14px;background:transparent;color:#e6edf5;font-size:23px;width:34px;height:34px;display:grid;place-items:center}
+.profile-edit{right:49px;font-size:19px}.profile-dismiss{right:12px}
+.profile-hero-avatar{width:80px;height:80px;border-radius:50%;font-size:27px;margin-bottom:9px;background:#4a9cdb;color:#fff}
+.profile-cover h2{font-size:16px;font-weight:600;margin:0 0 3px}
+.profile-presence{font-size:12px;color:#83b8e7}
+.profile-content{flex:1;overflow:auto}
+.profile-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px;background:#202d3a}
+.profile-actions button{height:57px;border-radius:9px;background:#182430;color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px}
+.profile-actions button span{font-size:20px;color:#dce8f2}
+.profile-shared{display:flex;align-items:center;gap:13px;padding:16px 20px;border-bottom:7px solid #222f3d;min-height:86px}
+.profile-shared>.avatar{width:43px;height:43px;flex:0 0 43px}
+.profile-shared>div:last-child{display:flex;flex-direction:column;gap:4px;min-width:0}
+.profile-shared b{font-size:13px;font-weight:600}
+.profile-shared small{font-size:12px;color:#8ba0b4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.profile-shared .profile-type{color:#8295a7}
+.profile-details{padding:10px 21px 14px;border-bottom:7px solid #222f3d;display:flex;flex-direction:column;gap:20px}
+.profile-field{min-width:0}
+.profile-field>span{font-size:12px;color:#82b8e8;display:block;margin-bottom:5px}
+.profile-field p{font-size:13px;line-height:1.45;color:var(--text);margin:0;overflow-wrap:anywhere}
+.profile-field .profile-id{font-style:italic;color:#9fc4e2}
+.profile-username{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.profile-username button{background:transparent;color:#83b9e8;font-size:18px;padding:2px 5px}
+.profile-bottom-actions{padding:12px 18px 20px;display:flex;flex-direction:column;gap:2px}
+.profile-bottom-actions button{text-align:left;background:transparent;color:#8abce8;padding:11px 4px;font-size:13px}
+@media(max-width:760px){.profile-backdrop{padding:0;justify-content:stretch}.profile-panel{width:100%;max-height:100dvh;height:100dvh;border-radius:0;animation:none}.profile-cover{min-height:184px}.profile-details{gap:18px}}
