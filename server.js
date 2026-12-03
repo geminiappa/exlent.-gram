@@ -149,10 +149,11 @@ app.get("/api/resolve/:username",auth,async(req,res)=>{
 app.post("/api/entities",auth,async(req,res)=>{
  const type=req.body.type==="channel"?"channel":"group";
  const username=String(req.body.username||"").trim().toLowerCase().replace(/^@/,"");
- const title=String(req.body.title||"").trim(),description=String(req.body.description||"").trim();
+ const title=String(req.body.title||"").trim(),description=String(req.body.description||"").trim(),avatar=req.body.avatarUrl==null?null:String(req.body.avatarUrl);
  if(!/^[a-z0-9_]{3,32}$/.test(username)||!title||title.length>80||description.length>500)return res.status(400).json({error:"Проверь название, username и описание"});
+ if(avatar&&(!/^data:image\/(png|jpeg|webp|gif);base64,/.test(avatar)||avatar.length>2800000))return res.status(400).json({error:"Аватар должен быть изображением до 2 МБ"});
  try{
-  const r=await pool.query("INSERT INTO public_entities(entity_type,username,title,description,created_by) VALUES($1,$2,$3,$4,$5) RETURNING id,entity_type,username,title,description,avatar_url,is_verified",[type,username,title,description,req.user.id]);
+  const r=await pool.query("INSERT INTO public_entities(entity_type,username,title,description,avatar_url,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,entity_type,username,title,description,avatar_url,is_verified,verification_company,verification_badge",[type,username,title,description,avatar,req.user.id]);
   res.status(201).json(r.rows[0]);
  }catch(e){res.status(e.code==="23505"?409:500).json({error:e.code==="23505"?"Этот username уже занят":"Не удалось создать страницу"})}
 });
