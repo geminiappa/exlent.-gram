@@ -483,3 +483,20 @@ input:focus,textarea:focus,select:focus{box-shadow:0 0 0 3px color-mix(in srgb,v
 .delete-confirm-backdrop{backdrop-filter:blur(12px)}
 @keyframes delete-icon-pop{0%{opacity:0;transform:scale(.6) rotate(-12deg)}70%{transform:scale(1.08)}100%{opacity:1;transform:scale(1) rotate(0)}}
 @media(max-width:640px){.message-edit-box{min-width:min(230px,68vw)}.delete-confirm{border-radius:22px}}
+
+/* Live presence and privacy settings */
+.presence-label{display:block;margin-top:3px;font-size:12px;color:var(--muted);font-weight:500}
+.presence-label.is-online{color:#35c98a}
+.head-info .presence-label{line-height:1.2}
+.privacy-modal{width:min(100%,440px);padding:22px}
+.privacy-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:20px}
+.privacy-head h2{margin:0 0 5px;font-size:20px}
+.privacy-head small{color:var(--muted);font-size:12px}
+.privacy-section{padding:16px 0;border-top:1px solid var(--line)}
+.privacy-section>b{font-size:14px}
+.privacy-section>p{margin:6px 0 12px;color:var(--muted);font-size:12px;line-height:1.5}
+.privacy-choice{display:flex;align-items:center;gap:10px;padding:10px 4px;font-size:14px;cursor:pointer}
+.privacy-choice input,.privacy-toggle input{accent-color:var(--accent);width:17px;height:17px}
+.privacy-toggle{display:flex;align-items:center;justify-content:space-between;padding:8px 0;font-size:14px}
+.privacy-save{width:100%;margin-top:8px;padding:12px}
+@media(max-width:640px){.privacy-modal{max-height:86dvh;overflow:auto;border-radius:22px;padding:20px}.presence-label{font-size:11px}}
