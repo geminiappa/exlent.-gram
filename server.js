@@ -73,14 +73,14 @@ await pool.query("ALTER TABLE public_entities ADD COLUMN IF NOT EXISTS verificat
 await pool.query("ALTER TABLE public_entities ADD COLUMN IF NOT EXISTS verification_badge text");
 await pool.query(`CREATE TABLE IF NOT EXISTS channel_posts (
  id bigserial PRIMARY KEY,
- channel_id text NOT NULL REFERENCES public_entities(id) ON DELETE CASCADE,
+ channel_id text NOT NULL,
  author_id text NOT NULL,
  body text NOT NULL DEFAULT '',
  media_data text,
  created_at timestamptz NOT NULL DEFAULT now()
 )`);
 await pool.query(`CREATE TABLE IF NOT EXISTS channel_subscriptions (
- channel_id text NOT NULL REFERENCES public_entities(id) ON DELETE CASCADE,
+ channel_id text NOT NULL,
  user_id text NOT NULL,
  created_at timestamptz NOT NULL DEFAULT now(),
  PRIMARY KEY(channel_id,user_id)
