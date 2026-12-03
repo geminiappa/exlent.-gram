@@ -212,3 +212,79 @@ html,body,#root{width:100%;height:100%;min-height:100%;margin:0;padding:0;overfl
 .reaction-picker button{display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:50%;background:transparent;font-size:19px;cursor:pointer;transition:transform .12s,background .12s}
 .reaction-picker button:hover{background:#36536a;transform:scale(1.16)}
 @media(max-width:760px){.reaction-picker{top:-47px;right:0}.reaction-picker button{width:29px;height:29px}}
+
+
+/* Final conversation layout: Telegram iOS proportions and reliable left/right alignment */
+.messages{
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;
+  gap:9px!important;padding:24px clamp(14px,3.2vw,48px) 18px!important;
+  background:#0e1923!important;
+  background-image:radial-gradient(ellipse at 50% 0%,rgba(73,126,165,.075),transparent 58%)!important;
+}
+.message-wrap{
+  position:relative!important;display:flex!important;flex-direction:column!important;
+  align-items:flex-start!important;align-self:flex-start!important;
+  width:fit-content!important;max-width:min(76%,620px)!important;min-width:104px!important;
+  margin:0!important;
+}
+.message-wrap.mine{
+  align-self:flex-end!important;align-items:flex-end!important;
+  margin-left:auto!important;
+}
+.message{
+  display:block!important;width:fit-content!important;min-width:104px!important;max-width:100%!important;
+  padding:10px 13px 7px!important;margin:0!important;box-sizing:border-box!important;
+  border:1px solid rgba(255,255,255,.045)!important;border-radius:18px!important;
+  background:#202f3d!important;color:#f3f7fb!important;
+  box-shadow:0 2px 4px rgba(0,0,0,.12)!important;
+  font-size:15px!important;line-height:1.42!important;white-space:normal!important;
+  overflow-wrap:anywhere!important;
+}
+.message.mine{
+  align-self:flex-end!important;background:#287fb5!important;color:#fff!important;
+  border-color:rgba(255,255,255,.08)!important;border-radius:18px!important;
+}
+.message-body{font-size:15px!important;line-height:1.42!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important}
+.message time{display:block!important;text-align:right!important;margin-top:5px!important;font-size:10px!important;line-height:1!important;color:#a9bac8!important}
+.message.mine time{color:#d9efff!important}
+.reply-quote{
+  display:flex!important;flex-direction:column!important;gap:3px!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;
+  margin:0 0 8px!important;padding:6px 9px 7px 10px!important;
+  border:0!important;border-left:3px solid #65b5ed!important;border-radius:6px 10px 10px 6px!important;
+  background:rgba(5,15,25,.28)!important;overflow:hidden!important;
+}
+.message.mine .reply-quote{border-left-color:#c2e8ff!important;background:rgba(5,48,78,.25)!important}
+.reply-quote b{display:block!important;max-width:100%!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;font-size:12px!important;line-height:1.3!important;color:#9bd1f7!important}
+.message.mine .reply-quote b{color:#d5efff!important}
+.reply-quote span{display:block!important;max-width:100%!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;font-size:12px!important;line-height:1.3!important;color:#c8d7e3!important}
+.message-tools{
+  position:absolute!important;top:-13px!important;right:8px!important;z-index:4!important;
+  display:flex!important;gap:3px!important;padding:3px!important;
+  border-radius:20px!important;background:rgba(22,36,49,.97)!important;
+  border:1px solid rgba(255,255,255,.1)!important;box-shadow:0 4px 14px #0005!important;
+  opacity:0!important;pointer-events:none!important;transform:translateY(2px)!important;
+  transition:opacity .14s ease,transform .14s ease!important;
+}
+.message-wrap:hover .message-tools,.message-wrap:focus-within .message-tools{
+  opacity:1!important;pointer-events:auto!important;transform:none!important;
+}
+.message-tools button{display:grid!important;place-items:center!important;width:29px!important;height:27px!important;padding:0!important;border:0!important;border-radius:50%!important;background:transparent!important;color:#e5f3fc!important;font-size:14px!important}
+.message-tools button:hover{background:#38566d!important}
+.reaction-picker{top:-50px!important;right:5px!important}
+.reaction-list{display:flex!important;gap:5px!important;flex-wrap:wrap!important;margin:4px 0 0 8px!important}
+.message-wrap.mine .reaction-list{margin:4px 8px 0 0!important;justify-content:flex-end!important}
+.reaction{display:inline-flex!important;align-items:center!important;gap:4px!important;min-height:27px!important;padding:3px 9px!important;border-radius:15px!important;background:#1b3040!important;border:1px solid rgba(143,190,220,.2)!important;color:#f1f8fc!important;font-size:14px!important;box-shadow:0 2px 7px #0003!important}
+.reaction small{font-size:11px!important;color:#aec7d9!important}
+.reaction.mine-reaction{background:#244e69!important;border-color:#65b5ed!important}
+.composer{flex-wrap:wrap!important}
+@media(max-width:760px){
+ .messages{padding:16px 11px 12px!important;gap:8px!important}
+ .message-wrap{max-width:86%!important;min-width:94px!important}
+ .message{min-width:94px!important;padding:9px 11px 7px!important;font-size:14px!important}
+ .message-body{font-size:14px!important}
+ .message-tools{top:-12px!important;right:5px!important;opacity:.96!important;pointer-events:auto!important;transform:none!important}
+ .message-tools button{width:26px!important;height:25px!important;background:rgba(22,36,49,.9)!important}
+ .reaction-picker{top:-48px!important;right:0!important;max-width:calc(100vw - 40px)}
+ .composer{flex-wrap:wrap!important}
+}
