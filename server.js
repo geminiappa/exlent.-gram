@@ -74,9 +74,9 @@ app.get("/api/resolve/:username",auth,async(req,res)=>{
  const username=String(req.params.username||"").trim().replace(/^@/,"").toLowerCase();
  if(!/^[a-z0-9_]{3,32}$/.test(username))return res.status(400).json({error:"Некорректная ссылка"});
  try{
-  const u=await pool.query("SELECT id,'user' AS entity_type,username,display_name AS title,bio AS description,avatar_url,is_verified FROM users WHERE lower(username)=lower($1)",[username]);
+  const u=await pool.query("SELECT id,'user' AS entity_type,username,display_name AS title,bio AS description,avatar_url,created_at FROM users WHERE lower(username)=lower($1)",[username]);
   if(u.rows[0])return res.json(u.rows[0]);
-  const e=await pool.query("SELECT id,entity_type,username,title,description,avatar_url,is_verified FROM public_entities WHERE lower(username)=lower($1)",[username]);
+  const e=await pool.query("SELECT id,entity_type,username,title,description,avatar_url,created_at FROM public_entities WHERE lower(username)=lower($1)",[username]);
   if(e.rows[0])return res.json(e.rows[0]);
   res.status(404).json({error:"Такого пользователя, группы или канала нет в exlent."});
  }catch(e){console.error(e);res.status(500).json({error:"Ошибка поиска"})}
