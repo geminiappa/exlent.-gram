@@ -514,3 +514,16 @@ input:focus,textarea:focus,select:focus{box-shadow:0 0 0 3px color-mix(in srgb,v
 .typing-dots i:nth-child(4){animation-delay:390ms}
 @keyframes exlent-typing-dot{0%,60%,100%{transform:translateY(0) scale(.82);opacity:.3}30%{transform:translateY(-4px) scale(1.08);opacity:1}}
 @media(prefers-reduced-motion:reduce){.typing-dots i{animation:none;opacity:.8}}
+
+/* Saved Messages composer: send text, photos and videos */
+.favorites-composer{display:flex;align-items:center;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--panel)}
+.favorites-composer>input:not([type=file]){min-width:0;flex:1;height:44px;padding:0 16px;border:1px solid var(--line);border-radius:24px;background:var(--bg);color:var(--text);outline:none;font:inherit}
+.favorites-composer>input:focus{border-color:var(--accent)}
+.favorite-attach,.favorites-composer>button{width:42px;height:42px;flex:0 0 42px;border:0;border-radius:50%;display:grid;place-items:center;cursor:pointer}
+.favorite-attach{background:var(--bg);color:var(--accent);font-size:25px}
+.favorites-composer>button{background:var(--accent);color:white}
+.favorites-composer>button:disabled{opacity:.4;cursor:default}
+.favorite-message-bubble img,.favorite-message-bubble video{display:block;max-width:min(100%,340px);max-height:360px;border-radius:12px;object-fit:contain}
+.favorite-message-bubble{min-width:90px}
+.favorite-open-source{padding:0;border:0;background:none;color:#d8edff;font-size:10px;cursor:pointer}
+@media(max-width:640px){.favorites-composer{padding:10px 12px calc(10px + env(safe-area-inset-bottom));gap:8px}.favorite-message-bubble img,.favorite-message-bubble video{max-width: min(68vw,300px)}}
