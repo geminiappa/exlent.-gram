@@ -527,3 +527,24 @@ input:focus,textarea:focus,select:focus{box-shadow:0 0 0 3px color-mix(in srgb,v
 .favorite-message-bubble{min-width:90px}
 .favorite-open-source{padding:0;border:0;background:none;color:#d8edff;font-size:10px;cursor:pointer}
 @media(max-width:640px){.favorites-composer{padding:10px 12px calc(10px + env(safe-area-inset-bottom));gap:8px}.favorite-message-bubble img,.favorite-message-bubble video{max-width: min(68vw,300px)}}
+
+/* Exlent Premium identity and animated emoji */
+.premium-drawer-item{position:relative;margin:7px 12px 10px;width:calc(100% - 24px);border-radius:15px!important;background:linear-gradient(110deg,color-mix(in srgb,#a98aff 17%,var(--panel)),color-mix(in srgb,#68bfff 12%,var(--panel)))!important;border:1px solid color-mix(in srgb,#a98aff 35%,var(--line))!important;color:var(--text)}
+.premium-menu-icon{color:#b18aff!important}.premium-menu-tag{margin-left:auto;font-size:9px;letter-spacing:1px;font-weight:900;color:#b18aff;border:1px solid #a98aff66;border-radius:6px;padding:4px 6px}
+.premium-backdrop{z-index:1500;backdrop-filter:blur(16px)}
+.premium-modal{position:relative;width:min(100%,440px);max-height:88dvh;overflow:auto;text-align:center;padding:28px 24px 22px;background:radial-gradient(ellipse at 50% 0%,#8e6bff24,transparent 48%),var(--panel);border:1px solid color-mix(in srgb,#a98aff 32%,var(--line));border-radius:28px}
+.premium-modal>.modal-close{position:absolute;right:14px;top:14px}
+.premium-orbit{width:86px;height:86px;margin:5px auto 14px;border-radius:27px;display:grid;place-items:center;position:relative;background:linear-gradient(145deg,#a78bfa,#6c65d9);box-shadow:0 12px 36px #8c70ef55;transform:rotate(-7deg)}
+.premium-orbit span{font-size:42px;color:#fff;text-shadow:0 2px 12px #fff8}.premium-orbit i{position:absolute;right:-9px;bottom:-8px;width:32px;height:32px;border-radius:11px;display:grid;place-items:center;background:var(--panel);color:#a98aff;font-style:normal;font-weight:900;border:1px solid #a98aff66}
+.premium-eyebrow{font-size:9px;letter-spacing:2.3px;font-weight:900;color:#a98aff}.premium-modal h2{margin:7px 0;font-size:29px;letter-spacing:-1px}.premium-modal h2 em{font-style:normal;background:linear-gradient(90deg,#bd9aff,#72bfff);background-clip:text;color:transparent}
+.premium-lead{max-width:330px;margin:0 auto 19px;color:var(--muted);font-size:13px;line-height:1.55}
+.premium-benefits{display:grid;gap:8px;text-align:left}.premium-benefits>div{display:flex;align-items:center;gap:12px;padding:11px;border:1px solid var(--line);border-radius:15px;background:color-mix(in srgb,var(--panel2) 65%,transparent)}.premium-benefits>div>span:last-child{display:flex;flex-direction:column;gap:3px}.premium-benefits b{font-size:13px}.premium-benefits small{font-size:11px;color:var(--muted);line-height:1.4}.premium-benefit-icon{width:36px;height:36px;flex:0 0 36px;border-radius:12px;display:grid;place-items:center;background:#a98aff20;color:#ad91ff;font-size:21px}
+.premium-emoji-demo{display:flex;justify-content:center;gap:17px;padding:17px 0 12px}.premium-emoji-demo span{font-size:28px;animation:premium-float 1.8s ease-in-out infinite}.premium-emoji-demo span:nth-child(2n){animation-delay:.25s}.premium-emoji-demo span:nth-child(3n){animation-delay:.5s}
+.premium-cta{width:100%;min-height:48px;border-radius:15px;background:linear-gradient(100deg,#9374ed,#548edb);color:white;font-weight:800}.premium-footnote{display:block;margin:12px auto 0;max-width:320px;color:var(--muted);font-size:10px;line-height:1.45}
+@keyframes premium-float{0%,100%{transform:translateY(0) rotate(-5deg) scale(1)}50%{transform:translateY(-7px) rotate(7deg) scale(1.14)}}
+.animated-emoji{display:inline-block;font-size:1.85em;line-height:1.2;vertical-align:middle;transform-origin:50% 75%;animation:exlent-emoji-pop 1.25s ease-in-out infinite;filter:drop-shadow(0 3px 5px #0002)}
+@keyframes exlent-emoji-pop{0%,100%{transform:translateY(0) scale(1) rotate(-4deg)}35%{transform:translateY(-4px) scale(1.13) rotate(5deg)}65%{transform:translateY(0) scale(.98) rotate(0)}}
+.emoji-trigger{width:36px;height:36px;flex:0 0 36px;border-radius:50%;background:transparent;color:var(--muted);font-size:23px}
+.conversation{position:relative}.emoji-picker{position:absolute;z-index:50;bottom:76px;left:16px;width:min(300px,calc(100vw - 32px));padding:12px;display:grid;grid-template-columns:repeat(8,1fr);gap:5px;border:1px solid var(--line);border-radius:18px;background:var(--panel);box-shadow:0 14px 40px #0003;animation:modal-rise .16s ease both}
+.emoji-picker button{height:36px;border-radius:10px;background:transparent;font-size:22px}.emoji-picker button:hover{background:var(--panel2)}
+@media(max-width:640px){.premium-modal{padding:25px 17px 18px;border-radius:24px}.premium-modal h2{font-size:26px}.emoji-picker{bottom:calc(70px + env(safe-area-inset-bottom));left:10px}}
