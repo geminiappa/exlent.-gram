@@ -458,3 +458,28 @@ input:focus,textarea:focus,select:focus{box-shadow:0 0 0 3px color-mix(in srgb,v
 .favorites-empty b{font-size:15px;color:var(--text)}
 .favorites-empty small{max-width:240px;line-height:1.5}
 @media(max-width:640px){.drawer-profile>.account-switcher{margin-top:14px}.account-switcher{padding:12px}.favorites-modal{max-height:84dvh}}
+
+/* Message edit/delete interactions */
+.message-wrap{transition:opacity .24s ease,transform .24s cubic-bezier(.2,.75,.25,1),max-height .28s ease,margin .28s ease}
+.message-wrap.message-exiting{opacity:0!important;transform:translateX(22px) scale(.94)!important;max-height:0!important;margin-top:0!important;margin-bottom:0!important;overflow:hidden;pointer-events:none}
+.message-tools .delete-message-button{color:#e46a75}
+.message-tools .delete-message-button:hover{background:color-mix(in srgb,#e34e5e 15%,transparent)}
+.message-edit-box{min-width:min(260px,65vw);display:flex;flex-direction:column;gap:9px}
+.message-edit-box textarea{width:100%;min-height:72px;max-height:180px;resize:vertical;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--text);padding:10px 12px;font:inherit;font-size:14px;outline:none}
+.message-edit-box textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
+.message-edit-actions{display:flex;justify-content:flex-end;gap:8px}
+.message-edit-actions button{padding:7px 12px;border-radius:10px;background:var(--panel2);color:var(--text);font-size:12px}
+.message-edit-actions button:last-child{background:var(--accent);color:white;font-weight:700}
+.message-edit-actions button:disabled{opacity:.5}
+.edited-label{font-size:10px;color:var(--muted);font-style:italic}
+.delete-confirm{width:min(100%,340px);text-align:center;padding:24px}
+.delete-confirm-icon{width:52px;height:52px;margin:0 auto 12px;display:grid;place-items:center;border-radius:17px;background:color-mix(in srgb,#e34e5e 14%,transparent);color:#e45b68;font-size:26px;animation:delete-icon-pop .32s cubic-bezier(.2,.8,.2,1) both}
+.delete-confirm h3{margin:0 0 8px;font-size:18px}
+.delete-confirm p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
+.delete-confirm-actions{display:flex;gap:10px;margin-top:20px}
+.delete-confirm-actions button{flex:1;padding:11px;border-radius:12px;background:var(--panel2);color:var(--text);font-weight:650}
+.delete-confirm-actions button:last-child{background:#d94e5d;color:white}
+.delete-confirm-actions button:last-child:active{background:#bd3948}
+.delete-confirm-backdrop{backdrop-filter:blur(12px)}
+@keyframes delete-icon-pop{0%{opacity:0;transform:scale(.6) rotate(-12deg)}70%{transform:scale(1.08)}100%{opacity:1;transform:scale(1) rotate(0)}}
+@media(max-width:640px){.message-edit-box{min-width:min(230px,68vw)}.delete-confirm{border-radius:22px}}
