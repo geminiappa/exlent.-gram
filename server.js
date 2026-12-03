@@ -47,6 +47,8 @@ await pool.query("ALTER TABLE messages ADD COLUMN IF NOT EXISTS media_id text");
 await pool.query("ALTER TABLE messages ADD COLUMN IF NOT EXISTS edited_at timestamptz");
 await pool.query("CREATE TABLE IF NOT EXISTS chat_media (id text PRIMARY KEY, conversation_id text NOT NULL, owner_id text NOT NULL, file_name text NOT NULL, mime_type text NOT NULL, file_size bigint NOT NULL, data bytea NOT NULL, created_at timestamptz NOT NULL DEFAULT now())");
 await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS verification_company text");
+await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen timestamptz NOT NULL DEFAULT now()");
+await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS privacy_settings jsonb NOT NULL DEFAULT '{\"lastSeen\":\"everyone\",\"readReceipts\":true}'::jsonb");
 await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS verification_badge text");
 await pool.query(`CREATE TABLE IF NOT EXISTS message_reactions (
  message_id text NOT NULL,
@@ -76,7 +78,10 @@ app.post("/api/auth/login",async(req,res)=>{
   res.json({token:makeToken(r.rows[0]),user:r.rows[0]});
  }catch{res.status(500).json({error:"Ошибка входа"})}
 });
-app.get("/api/me",auth,async(req,res)=>{const r=await pool.query("SELECT "+safeUser+" FROM users WHERE id=$1",[req.user.id]);res.json(r.rows[0]||null)});
+app.get("/api/me",auth,async(req,res)=>{const r=await pool.query("SELECT "+safeUser+",privacy_settings,last_seen FROM users WHERE id=$1",[req.user.id]);res.json(r.rows[0]||null)});
+app.get("/api/me/privacy",auth,async(req,res)=>{const r=await pool.query("SELECT privacy_settings FROM users WHERE id=$1",[req.user.id]);res.json(r.rows[0]?.privacy_settings||{lastSeen:"everyone",readReceipts:true})});
+app.patch("/api/me/privacy",auth,async(req,res)=>{const lastSeen=["everyone","nobody"].includes(req.body.lastSeen)?req.body.lastSeen:"everyone";const readReceipts=req.body.readReceipts!==false;const settings={lastSeen,readReceipts};await pool.query("UPDATE users SET privacy_settings=$1::jsonb WHERE id=$2",[JSON.stringify(settings),req.user.id]);res.json(settings)});
+app.get("/api/users/:id/status",auth,async(req,res)=>{try{const r=await pool.query("SELECT id,last_seen,privacy_settings FROM users WHERE id::text=$1",[req.params.id]);if(!r.rowCount)return res.sendStatus(404);const row=r.rows[0],visible=req.user.id===row.id||row.privacy_settings?.lastSeen!=="nobody";const online=visible&&!!(presence.get(row.id)?.size);res.json({online,last_seen:visible?row.last_seen:null,hidden:!visible})}catch(e){res.status(500).json({error:"Не удалось получить статус"})}});
 app.patch("/api/me",auth,async(req,res)=>{
  try{
   const username=String(req.body.username||"").trim().toLowerCase().replace(/^@/,"");
@@ -236,8 +241,17 @@ app.post("/api/chats/:id/messages/:messageId/reactions",auth,async(req,res)=>{
 });
 
 io.use((socket,next)=>{try{socket.user=jwt.verify(socket.handshake.auth?.token,secret);next()}catch{next(Error("unauthorized"))}});
+const presence=new Map();
+const typingTimers=new Map();
+const publishPresence=async(userId,online)=>{try{const r=await pool.query("SELECT cm.user_id,u.privacy_settings,u.last_seen FROM conversation_members cm JOIN conversation_members own ON own.conversation_id=cm.conversation_id JOIN users u ON u.id=$1 WHERE own.user_id=$1 AND cm.user_id<>$1",[userId]);for(const row of r.rows){const visible=row.privacy_settings?.lastSeen!=="nobody";io.to("user:"+row.user_id).emit("presence:updated",{user_id:userId,online:online&&visible,last_seen:visible?row.last_seen:null,hidden:!visible})}}catch(e){console.error("presence publish",e)}};
 io.on("connection",async socket=>{
  socket.join("user:"+socket.user.id);
+ const userId=socket.user.id;const sockets=presence.get(userId)||new Set();const wasOnline=sockets.size>0;sockets.add(socket.id);presence.set(userId,sockets);
+ if(!wasOnline){await pool.query("UPDATE users SET last_seen=now() WHERE id=$1",[userId]);publishPresence(userId,true)}
+ socket.on("presence:heartbeat",()=>{pool.query("UPDATE users SET last_seen=now() WHERE id=$1",[userId]).catch(()=>{})});
+ socket.on("typing:start",async({conversation_id}={})=>{if(!conversation_id)return;try{const m=await pool.query("SELECT user_id FROM conversation_members WHERE conversation_id=$1 AND user_id<>$2",[conversation_id,userId]);const own=await pool.query("SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND user_id=$2",[conversation_id,userId]);if(!own.rowCount)return;for(const row of m.rows)io.to("user:"+row.user_id).emit("typing:updated",{conversation_id,userId,typing:true});const key=conversation_id+":"+userId;clearTimeout(typingTimers.get(key));typingTimers.set(key,setTimeout(()=>{for(const row of m.rows)io.to("user:"+row.user_id).emit("typing:updated",{conversation_id,userId,typing:false});typingTimers.delete(key)},5000))}catch(e){console.error("typing",e)}});
+ socket.on("typing:stop",async({conversation_id}={})=>{if(!conversation_id)return;const key=conversation_id+":"+userId;clearTimeout(typingTimers.get(key));typingTimers.delete(key);try{const m=await pool.query("SELECT user_id FROM conversation_members WHERE conversation_id=$1 AND user_id<>$2",[conversation_id,userId]);for(const row of m.rows)io.to("user:"+row.user_id).emit("typing:updated",{conversation_id,userId,typing:false})}catch{}});
+ socket.on("disconnect",()=>{const current=presence.get(userId);if(current){current.delete(socket.id);if(!current.size){presence.delete(userId);pool.query("UPDATE users SET last_seen=now() WHERE id=$1",[userId]).then(()=>publishPresence(userId,false)).catch(()=>{})}}});
  try{
   const rooms=await pool.query("SELECT conversation_id FROM conversation_members WHERE user_id=$1",[socket.user.id]);
   for(const row of rooms.rows)socket.join(row.conversation_id);
