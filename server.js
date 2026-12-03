@@ -36,6 +36,16 @@ FROM conversations c JOIN conversation_members cm ON cm.conversation_id=c.id
 WHERE cm.user_id=$1
 ORDER BY last_at DESC NULLS LAST,c.created_at DESC`;
 
+// Additive message features; safe to run on every startup.
+await pool.query("ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to_id text");
+await pool.query(`CREATE TABLE IF NOT EXISTS message_reactions (
+ message_id text NOT NULL,
+ user_id text NOT NULL,
+ emoji text NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT now(),
+ UNIQUE(message_id,user_id,emoji)
+)`);
+
 app.get("/api/health",async(req,res)=>{try{await pool.query("SELECT 1");res.json({ok:true,app:"exlent."})}catch{res.status(503).json({ok:false})}});
 app.post("/api/auth/register",async(req,res)=>{
  try{
@@ -138,7 +148,11 @@ app.get("/api/chats/:id/messages",auth,async(req,res)=>{
  try{
   const member=await pool.query("UPDATE conversation_members SET last_read_at=now() WHERE conversation_id=$1 AND user_id=$2 RETURNING 1",[req.params.id,req.user.id]);
   if(!member.rowCount)return res.sendStatus(404);
-  const r=await pool.query("SELECT m.id,m.conversation_id,m.body,m.created_at,m.sender_id,u.username,u.display_name,u.is_verified,COALESCE((SELECT bool_or(cm.user_id<>m.sender_id AND cm.last_read_at>=m.created_at) FROM conversation_members cm WHERE cm.conversation_id=m.conversation_id),false) AS is_read FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.conversation_id=$1 ORDER BY m.created_at DESC LIMIT 100",[req.params.id]);
+  const r=await pool.query(`SELECT m.id,m.conversation_id,m.body,m.created_at,m.sender_id,u.username,u.display_name,u.is_verified,m.reply_to_id,
+ (SELECT json_build_object('id',rm.id,'body',rm.body,'sender_id',rm.sender_id,'display_name',ru.display_name) FROM messages rm JOIN users ru ON ru.id=rm.sender_id WHERE rm.id::text=m.reply_to_id) AS reply_to,
+ COALESCE((SELECT json_agg(json_build_object('emoji',x.emoji,'count',x.cnt,'mine',x.mine)) FROM (SELECT emoji,count(*)::int cnt,bool_or(user_id=$2) mine FROM message_reactions WHERE message_id=m.id::text GROUP BY emoji) x),'[]'::json) AS reactions,
+ COALESCE((SELECT bool_or(cm.user_id<>m.sender_id AND cm.last_read_at>=m.created_at) FROM conversation_members cm WHERE cm.conversation_id=m.conversation_id),false) AS is_read
+ FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.conversation_id=$1 ORDER BY m.created_at DESC LIMIT 100`,[req.params.id,req.user.id]);
   io.to("user:"+req.user.id).emit("chats:updated");
   res.json(r.rows.reverse());
  }catch(e){console.error(e);res.status(500).json({error:"Не удалось загрузить сообщения"})}
@@ -151,15 +165,36 @@ app.post("/api/chats/:id/read",auth,async(req,res)=>{
 });
 app.post("/api/chats/:id/messages",auth,async(req,res)=>{
  const body=String(req.body.body||"").trim();
+ const replyTo=req.body.reply_to_id?String(req.body.reply_to_id):null;
  if(!body||body.length>10000)return res.status(400).json({error:"Пустое или слишком длинное сообщение"});
  try{
   const members=await pool.query("SELECT user_id FROM conversation_members WHERE conversation_id=$1",[req.params.id]);
   if(!members.rowCount||!members.rows.some(m=>m.user_id===req.user.id))return res.sendStatus(404);
-  const msg=(await pool.query("INSERT INTO messages(conversation_id,sender_id,body) VALUES($1,$2,$3) RETURNING id,conversation_id,sender_id,body,created_at",[req.params.id,req.user.id,body])).rows[0];
+  if(replyTo){const parent=await pool.query("SELECT id FROM messages WHERE id::text=$1 AND conversation_id=$2",[replyTo,req.params.id]);if(!parent.rowCount)return res.status(400).json({error:"Сообщение для ответа не найдено"})}
+  const msg=(await pool.query("INSERT INTO messages(conversation_id,sender_id,body,reply_to_id) VALUES($1,$2,$3,$4) RETURNING id,conversation_id,sender_id,body,created_at,reply_to_id",[req.params.id,req.user.id,body,replyTo])).rows[0];
+  if(replyTo){msg.reply_to=(await pool.query("SELECT m.id,m.body,m.sender_id,u.display_name FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.id::text=$1",[replyTo])).rows[0]}
   msg.username=req.user.username;msg.display_name=req.user.displayName;
   for(const member of members.rows)io.to("user:"+member.user_id).emit("message",msg);
   res.status(201).json(msg);
  }catch(e){console.error(e);res.status(500).json({error:"Не удалось отправить сообщение"})}
+});
+
+app.post("/api/chats/:id/messages/:messageId/reactions",auth,async(req,res)=>{
+ const emoji=String(req.body.emoji||"").trim();
+ if(!["👍","❤️","🔥","😂","😮","😢","👏","🎉"].includes(emoji))return res.status(400).json({error:"Недопустимая реакция"});
+ try{
+  const member=await pool.query("SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
+  if(!member.rowCount)return res.sendStatus(404);
+  const exists=await pool.query("SELECT 1 FROM messages WHERE id::text=$1 AND conversation_id=$2",[req.params.messageId,req.params.id]);
+  if(!exists.rowCount)return res.sendStatus(404);
+  const prior=await pool.query("SELECT 1 FROM message_reactions WHERE message_id=$1 AND user_id=$2 AND emoji=$3",[req.params.messageId,String(req.user.id),emoji]);
+  if(prior.rowCount)await pool.query("DELETE FROM message_reactions WHERE message_id=$1 AND user_id=$2 AND emoji=$3",[req.params.messageId,String(req.user.id),emoji]);
+  else await pool.query("INSERT INTO message_reactions(message_id,user_id,emoji) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",[req.params.messageId,String(req.user.id),emoji]);
+  const reactions=(await pool.query("SELECT emoji,count(*)::int AS count,bool_or(user_id=$2) AS mine FROM message_reactions WHERE message_id=$1 GROUP BY emoji",[req.params.messageId,String(req.user.id)])).rows;
+  const members=await pool.query("SELECT user_id FROM conversation_members WHERE conversation_id=$1",[req.params.id]);
+  for(const m of members.rows)io.to("user:"+m.user_id).emit("reaction:updated",{conversation_id:req.params.id,message_id:req.params.messageId,reactions});
+  res.json({reactions});
+ }catch(e){console.error(e);res.status(500).json({error:"Не удалось сохранить реакцию"})}
 });
 
 io.use((socket,next)=>{try{socket.user=jwt.verify(socket.handshake.auth?.token,secret);next()}catch{next(Error("unauthorized"))}});
