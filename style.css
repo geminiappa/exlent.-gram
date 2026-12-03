@@ -361,3 +361,6 @@ html,body,#root{width:100%;height:100%;min-height:100%;margin:0;padding:0;overfl
   align-items:center;
   gap:5px;
 }
+
+.profile-cover h2{justify-content:center;flex-wrap:wrap}
+.profile-shared b,.chat-info b,.profile-mini b,.head-info b,.person-result b{flex-wrap:wrap}
