@@ -53,6 +53,39 @@ await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS verification_badge 
 await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_premium boolean NOT NULL DEFAULT false");
 await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS premium_until timestamptz");
 await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_icon text");
+
+await pool.query(`CREATE TABLE IF NOT EXISTS public_entities (
+ id text PRIMARY KEY DEFAULT gen_random_uuid()::text,
+ entity_type text NOT NULL CHECK(entity_type IN ('group','channel')),
+ username text NOT NULL UNIQUE,
+ title text NOT NULL,
+ description text NOT NULL DEFAULT '',
+ avatar_url text,
+ created_by text NOT NULL,
+ is_verified boolean NOT NULL DEFAULT false,
+ verification_company text,
+ verification_badge text,
+ created_at timestamptz NOT NULL DEFAULT now()
+)`);
+await pool.query("ALTER TABLE public_entities ADD COLUMN IF NOT EXISTS avatar_url text");
+await pool.query("ALTER TABLE public_entities ADD COLUMN IF NOT EXISTS is_verified boolean NOT NULL DEFAULT false");
+await pool.query("ALTER TABLE public_entities ADD COLUMN IF NOT EXISTS verification_company text");
+await pool.query("ALTER TABLE public_entities ADD COLUMN IF NOT EXISTS verification_badge text");
+await pool.query(`CREATE TABLE IF NOT EXISTS channel_posts (
+ id bigserial PRIMARY KEY,
+ channel_id text NOT NULL REFERENCES public_entities(id) ON DELETE CASCADE,
+ author_id text NOT NULL,
+ body text NOT NULL DEFAULT '',
+ media_data text,
+ created_at timestamptz NOT NULL DEFAULT now()
+)`);
+await pool.query(`CREATE TABLE IF NOT EXISTS channel_subscriptions (
+ channel_id text NOT NULL REFERENCES public_entities(id) ON DELETE CASCADE,
+ user_id text NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(channel_id,user_id)
+)`);
+
 await pool.query(`CREATE TABLE IF NOT EXISTS message_reactions (
  message_id text NOT NULL,
  user_id text NOT NULL,
@@ -108,7 +141,7 @@ app.get("/api/resolve/:username",auth,async(req,res)=>{
  try{
   const u=await pool.query("SELECT id,'user' AS entity_type,username,display_name AS title,bio AS description,avatar_url,created_at,is_verified,verification_company,verification_badge,is_premium,premium_until,profile_icon FROM users WHERE lower(username)=lower($1)",[username]);
   if(u.rows[0])return res.json(u.rows[0]);
-  const e=await pool.query("SELECT id,entity_type,username,title,description,avatar_url,created_at FROM public_entities WHERE lower(username)=lower($1)",[username]);
+  const e=await pool.query("SELECT id,entity_type,username,title,description,avatar_url,created_at,is_verified,verification_company,verification_badge FROM public_entities WHERE lower(username)=lower($1)",[username]);
   if(e.rows[0])return res.json(e.rows[0]);
   res.status(404).json({error:"Такого пользователя, группы или канала нет в exlent."});
  }catch(e){console.error(e);res.status(500).json({error:"Ошибка поиска"})}
@@ -124,6 +157,78 @@ app.post("/api/entities",auth,async(req,res)=>{
  }catch(e){res.status(e.code==="23505"?409:500).json({error:e.code==="23505"?"Этот username уже занят":"Не удалось создать страницу"})}
 });
 
+
+app.get("/api/channels/:id",auth,async(req,res)=>{
+ try{
+  const c=await pool.query(`SELECT e.id,e.username,e.title,e.description,e.avatar_url,e.created_at,e.is_verified,e.verification_company,e.verification_badge,e.created_by,
+   (SELECT count(*)::int FROM channel_subscriptions s WHERE s.channel_id=e.id) AS subscriber_count,
+   EXISTS(SELECT 1 FROM channel_subscriptions s WHERE s.channel_id=e.id AND s.user_id=$2) AS subscribed,
+   (e.created_by=$2) AS is_owner
+   FROM public_entities e WHERE e.id=$1 AND e.entity_type='channel'`,[req.params.id,req.user.id]);
+  if(!c.rowCount)return res.status(404).json({error:"Канал не найден"});
+  const posts=await pool.query("SELECT p.id,p.body,p.media_data,p.created_at,u.username,u.display_name,u.avatar_url FROM channel_posts p JOIN users u ON u.id=p.author_id WHERE p.channel_id=$1 ORDER BY p.created_at DESC LIMIT 100",[req.params.id]);
+  res.json({...c.rows[0],posts:posts.rows});
+ }catch(e){console.error("channel detail",e);res.status(500).json({error:"Не удалось загрузить канал"})}
+});
+app.get("/api/me/channels",auth,async(req,res)=>{
+ try{
+  const r=await pool.query(`SELECT e.id,e.entity_type,e.username,e.title,e.description,e.avatar_url,e.is_verified,
+   (e.created_by=$1) AS is_owner,EXISTS(SELECT 1 FROM channel_subscriptions s WHERE s.channel_id=e.id AND s.user_id=$1) AS subscribed
+   FROM public_entities e WHERE e.entity_type='channel' AND (e.created_by=$1 OR EXISTS(SELECT 1 FROM channel_subscriptions s WHERE s.channel_id=e.id AND s.user_id=$1)) ORDER BY e.title`,[req.user.id]);
+  res.json(r.rows);
+ }catch(e){console.error(e);res.status(500).json({error:"Не удалось загрузить каналы профиля"})}
+});
+app.post("/api/channels/:id/follow",auth,async(req,res)=>{
+ try{
+  const c=await pool.query("SELECT id,created_by FROM public_entities WHERE id=$1 AND entity_type='channel'",[req.params.id]);
+  if(!c.rowCount)return res.status(404).json({error:"Канал не найден"});
+  const exists=await pool.query("SELECT 1 FROM channel_subscriptions WHERE channel_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
+  if(exists.rowCount)await pool.query("DELETE FROM channel_subscriptions WHERE channel_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
+  else await pool.query("INSERT INTO channel_subscriptions(channel_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING",[req.params.id,req.user.id]);
+  const count=await pool.query("SELECT count(*)::int AS n FROM channel_subscriptions WHERE channel_id=$1",[req.params.id]);
+  res.json({subscribed:!exists.rowCount,subscriber_count:count.rows[0].n});
+ }catch(e){console.error(e);res.status(500).json({error:"Не удалось обновить подписку"})}
+});
+app.post("/api/channels/:id/posts",auth,async(req,res)=>{
+ const body=String(req.body.body||"").trim();
+ const media= req.body.mediaData==null?null:String(req.body.mediaData);
+ if((!body&&!media)||body.length>10000)return res.status(400).json({error:"Добавь текст или медиа (до 10000 символов)"});
+ if(media&&(!/^data:image\/(png|jpeg|webp|gif);base64,/.test(media)||media.length>2800000))return res.status(413).json({error:"Изображение должно быть до 2 МБ"});
+ try{
+  const c=await pool.query("SELECT id FROM public_entities WHERE id=$1 AND entity_type='channel' AND created_by=$2",[req.params.id,req.user.id]);
+  if(!c.rowCount)return res.status(403).json({error:"Публиковать может только владелец канала"});
+  const p=await pool.query("INSERT INTO channel_posts(channel_id,author_id,body,media_data) VALUES($1,$2,$3,$4) RETURNING id,body,media_data,created_at",[req.params.id,req.user.id,body,media]);
+  const u=await pool.query("SELECT username,display_name,avatar_url FROM users WHERE id=$1",[req.user.id]);
+  res.status(201).json({...p.rows[0],...u.rows[0]});
+ }catch(e){console.error(e);res.status(500).json({error:"Не удалось опубликовать запись"})}
+});
+app.delete("/api/channels/:id/posts/:postId",auth,async(req,res)=>{
+ try{
+  const r=await pool.query("DELETE FROM channel_posts p USING public_entities e WHERE p.id=$1 AND p.channel_id=e.id AND e.id=$2 AND e.created_by=$3 RETURNING p.id",[req.params.postId,req.params.id,req.user.id]);
+  if(!r.rowCount)return res.status(404).json({error:"Запись не найдена"});
+  res.json({ok:true});
+ }catch(e){console.error(e);res.status(500).json({error:"Не удалось удалить публикацию"})}
+});
+app.patch("/api/channels/:id",auth,async(req,res)=>{
+ const title=String(req.body.title||"").trim(),description=String(req.body.description||"").trim(),avatar=req.body.avatarUrl===null?null:String(req.body.avatarUrl||"");
+ if(!title||title.length>80||description.length>500)return res.status(400).json({error:"Проверь название и описание"});
+ if(avatar&&(!/^data:image\/(png|jpeg|webp|gif);base64,/.test(avatar)||avatar.length>2800000))return res.status(400).json({error:"Аватар должен быть изображением до 2 МБ"});
+ try{
+  const r=await pool.query("UPDATE public_entities SET title=$1,description=$2,avatar_url=$3 WHERE id=$4 AND entity_type='channel' AND created_by=$5 RETURNING id,username,title,description,avatar_url,is_verified,verification_company,verification_badge",[title,description,avatar,req.params.id,req.user.id]);
+  if(!r.rowCount)return res.status(404).json({error:"Канал не найден или нет прав"});
+  res.json(r.rows[0]);
+ }catch(e){console.error(e);res.status(500).json({error:"Не удалось сохранить канал"})}
+});
+app.get("/api/panel/channels",panelAuth,async(req,res)=>{
+ try{res.json((await pool.query("SELECT e.id,e.title,e.username,e.is_verified,e.verification_company,e.verification_badge,e.created_at,u.username AS owner_username FROM public_entities e JOIN users u ON u.id=e.created_by WHERE e.entity_type='channel' ORDER BY e.created_at DESC")).rows)}
+ catch(e){res.status(500).json({error:"Не удалось загрузить каналы"})}
+});
+app.patch("/api/panel/channels/:id/verification",panelAuth,async(req,res)=>{
+ const verified=req.body.verified===true,company=String(req.body.company||"Exlent").trim().slice(0,100),badge=["official","business","creator"].includes(req.body.badge)?req.body.badge:"official";
+ try{const r=await pool.query("UPDATE public_entities SET is_verified=$1,verification_company=$2,verification_badge=$3 WHERE id=$4 AND entity_type='channel' RETURNING id,title,username,is_verified,verification_company,verification_badge",[verified,verified?company:null,verified?badge:null,req.params.id]);if(!r.rowCount)return res.status(404).json({error:"Канал не найден"});res.json(r.rows[0])}
+ catch(e){res.status(500).json({error:"Не удалось изменить верификацию"})}
+});
+
 // Search the real users table by any part of username or display name.
 app.get("/api/users/search",auth,async(req,res)=>{
  const q=String(req.query.q||"").trim().replace(/^@/,"").slice(0,50);
@@ -133,7 +238,7 @@ app.get("/api/users/search",auth,async(req,res)=>{
   const r=await pool.query(`SELECT * FROM (
    SELECT id,'user'::text AS entity_type,username,display_name AS title,bio AS description,avatar_url,is_verified,verification_company,verification_badge,is_premium,premium_until,profile_icon FROM users WHERE id<>$1 AND (username ILIKE $2 OR display_name ILIKE $2)
    UNION ALL
-   SELECT id,entity_type,username,title,description,avatar_url,is_verified,NULL::text AS verification_company,NULL::text AS verification_badge FROM public_entities WHERE username ILIKE $2 OR title ILIKE $2
+   SELECT id,entity_type,username,title,description,avatar_url,is_verified,verification_company,verification_badge FROM public_entities WHERE username ILIKE $2 OR title ILIKE $2
   ) found ORDER BY CASE WHEN lower(username)=lower($3) THEN 0 WHEN lower(username) LIKE lower($4) THEN 1 ELSE 2 END,title LIMIT 25`,[req.user.id,pattern,q,q+"%"]);
   res.json(r.rows);
  }catch(e){console.error("entity search",e);res.status(500).json({error:"Не удалось выполнить поиск"})}
