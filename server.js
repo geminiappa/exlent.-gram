@@ -16,7 +16,7 @@ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,ssl:{rejectUna
 const secret=process.env.JWT_SECRET;
 if(!process.env.DATABASE_URL||!secret) throw Error("DATABASE_URL and JWT_SECRET required");
 app.use(cors());
-app.use(express.json({limit:"1mb"}));
+app.use(express.json({limit:"4mb"}));
 
 const auth=(req,res,next)=>{
   try{req.user=jwt.verify((req.headers.authorization||"").replace(/^Bearer /,""),secret);next()}
@@ -98,9 +98,13 @@ app.get("/api/users/search",auth,async(req,res)=>{
  if(!q)return res.json([]);
  try{
   const pattern="%"+q+"%";
-  const r=await pool.query("SELECT "+safeUser+" FROM users WHERE id<>$1 AND (username ILIKE $2 OR display_name ILIKE $2) ORDER BY CASE WHEN lower(username)=lower($3) THEN 0 WHEN lower(username) LIKE lower($4) THEN 1 ELSE 2 END,display_name LIMIT 20",[req.user.id,pattern,q,q+"%"]);
+  const r=await pool.query(`SELECT * FROM (
+   SELECT id,'user'::text AS entity_type,username,display_name AS title,bio AS description,avatar_url,is_verified FROM users WHERE id<>$1 AND (username ILIKE $2 OR display_name ILIKE $2)
+   UNION ALL
+   SELECT id,entity_type,username,title,description,avatar_url,is_verified FROM public_entities WHERE username ILIKE $2 OR title ILIKE $2
+  ) found ORDER BY CASE WHEN lower(username)=lower($3) THEN 0 WHEN lower(username) LIKE lower($4) THEN 1 ELSE 2 END,title LIMIT 25`,[req.user.id,pattern,q,q+"%"]);
   res.json(r.rows);
- }catch(e){console.error("user search",e);res.status(500).json({error:"Не удалось выполнить поиск"})}
+ }catch(e){console.error("entity search",e);res.status(500).json({error:"Не удалось выполнить поиск"})}
 });
 app.get("/api/chats",auth,async(req,res)=>{try{res.json((await pool.query(chatSql,[req.user.id])).rows)}catch(e){console.error(e);res.status(500).json({error:"Не удалось загрузить чаты"})}});
 app.post("/api/chats/direct",auth,async(req,res)=>{
@@ -134,7 +138,7 @@ app.get("/api/chats/:id/messages",auth,async(req,res)=>{
  try{
   const member=await pool.query("UPDATE conversation_members SET last_read_at=now() WHERE conversation_id=$1 AND user_id=$2 RETURNING 1",[req.params.id,req.user.id]);
   if(!member.rowCount)return res.sendStatus(404);
-  const r=await pool.query("SELECT m.id,m.conversation_id,m.body,m.created_at,m.sender_id,u.username,u.display_name FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.conversation_id=$1 ORDER BY m.created_at DESC LIMIT 100",[req.params.id]);
+  const r=await pool.query("SELECT m.id,m.conversation_id,m.body,m.created_at,m.sender_id,u.username,u.display_name,u.is_verified,COALESCE((SELECT bool_or(cm.user_id<>m.sender_id AND cm.last_read_at>=m.created_at) FROM conversation_members cm WHERE cm.conversation_id=m.conversation_id),false) AS is_read FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.conversation_id=$1 ORDER BY m.created_at DESC LIMIT 100",[req.params.id]);
   io.to("user:"+req.user.id).emit("chats:updated");
   res.json(r.rows.reverse());
  }catch(e){console.error(e);res.status(500).json({error:"Не удалось загрузить сообщения"})}
