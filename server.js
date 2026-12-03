@@ -23,10 +23,10 @@ const auth=(req,res,next)=>{
   catch{return res.status(401).json({error:"Требуется вход"})}
 };
 const makeToken=u=>jwt.sign({id:u.id,username:u.username,displayName:u.display_name},secret,{expiresIn:"30d"});
-const safeUser="id,username,display_name,avatar_url";
+const safeUser="id,username,display_name,avatar_url,bio,is_verified";
 const chatSql=`
 SELECT c.id,c.title,c.is_group,c.created_at,
- (SELECT json_build_object('id',u.id,'username',u.username,'display_name',u.display_name,'avatar_url',u.avatar_url)
+ (SELECT json_build_object('id',u.id,'username',u.username,'display_name',u.display_name,'avatar_url',u.avatar_url,'bio',u.bio,'is_verified',u.is_verified)
   FROM conversation_members other JOIN users u ON u.id=other.user_id
   WHERE other.conversation_id=c.id AND other.user_id<>$1 LIMIT 1) peer,
  (SELECT body FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) last_message,
@@ -57,6 +57,40 @@ app.post("/api/auth/login",async(req,res)=>{
  }catch{res.status(500).json({error:"Ошибка входа"})}
 });
 app.get("/api/me",auth,async(req,res)=>{const r=await pool.query("SELECT "+safeUser+" FROM users WHERE id=$1",[req.user.id]);res.json(r.rows[0]||null)});
+app.patch("/api/me",auth,async(req,res)=>{
+ try{
+  const username=String(req.body.username||"").trim().toLowerCase().replace(/^@/,"");
+  const displayName=String(req.body.displayName||"").trim();
+  const bio=String(req.body.bio||"").trim();
+  const avatar=req.body.avatarUrl===null?null:String(req.body.avatarUrl||"");
+  if(!/^[a-z0-9_]{3,32}$/.test(username)||!displayName||displayName.length>64||bio.length>500)return res.status(400).json({error:"Проверь имя, username и описание (до 500 символов)"});
+  if(avatar&&(!/^data:image\/(png|jpeg|webp|gif);base64,/.test(avatar)||avatar.length>2800000))return res.status(400).json({error:"Фото должно быть PNG, JPG, WEBP или GIF до 2 МБ"});
+  const r=await pool.query("UPDATE users SET username=$1,display_name=$2,bio=$3,avatar_url=$4 WHERE id=$5 RETURNING "+safeUser,[username,displayName,bio,avatar,req.user.id]);
+  io.emit("profile:updated",r.rows[0]);
+  res.json(r.rows[0]);
+ }catch(e){res.status(e.code==="23505"?409:500).json({error:e.code==="23505"?"Этот username уже занят":"Не удалось сохранить профиль"})}
+});
+app.get("/api/resolve/:username",auth,async(req,res)=>{
+ const username=String(req.params.username||"").trim().replace(/^@/,"").toLowerCase();
+ if(!/^[a-z0-9_]{3,32}$/.test(username))return res.status(400).json({error:"Некорректная ссылка"});
+ try{
+  const u=await pool.query("SELECT id,'user' AS entity_type,username,display_name AS title,bio AS description,avatar_url,is_verified FROM users WHERE lower(username)=lower($1)",[username]);
+  if(u.rows[0])return res.json(u.rows[0]);
+  const e=await pool.query("SELECT id,entity_type,username,title,description,avatar_url,is_verified FROM public_entities WHERE lower(username)=lower($1)",[username]);
+  if(e.rows[0])return res.json(e.rows[0]);
+  res.status(404).json({error:"Такого пользователя, группы или канала нет в exlent."});
+ }catch(e){console.error(e);res.status(500).json({error:"Ошибка поиска"})}
+});
+app.post("/api/entities",auth,async(req,res)=>{
+ const type=req.body.type==="channel"?"channel":"group";
+ const username=String(req.body.username||"").trim().toLowerCase().replace(/^@/,"");
+ const title=String(req.body.title||"").trim(),description=String(req.body.description||"").trim();
+ if(!/^[a-z0-9_]{3,32}$/.test(username)||!title||title.length>80||description.length>500)return res.status(400).json({error:"Проверь название, username и описание"});
+ try{
+  const r=await pool.query("INSERT INTO public_entities(entity_type,username,title,description,created_by) VALUES($1,$2,$3,$4,$5) RETURNING id,entity_type,username,title,description,avatar_url,is_verified",[type,username,title,description,req.user.id]);
+  res.status(201).json(r.rows[0]);
+ }catch(e){res.status(e.code==="23505"?409:500).json({error:e.code==="23505"?"Этот username уже занят":"Не удалось создать страницу"})}
+});
 
 // Search the real users table by any part of username or display name.
 app.get("/api/users/search",auth,async(req,res)=>{
