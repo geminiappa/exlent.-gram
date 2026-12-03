@@ -318,3 +318,46 @@ html,body,#root{width:100%;height:100%;min-height:100%;margin:0;padding:0;overfl
 }
 
 .verified-mark{display:inline-grid;place-items:center;vertical-align:middle;width:17px;height:17px;margin-left:4px;border-radius:6px;font-size:11px;line-height:1;font-weight:800}.verified-mark.official{color:#8cc7ff;background:#1c4264}.verified-mark.business{color:#f3cd7e;background:#55411e}.verified-mark.creator{color:#d2b4ff;background:#422f61}
+
+
+/* Verification label below the profile username */
+.profile-verification-note{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  width:fit-content;
+  max-width:calc(100% - 32px);
+  margin:7px auto 0;
+  padding:6px 11px;
+  border:1px solid rgba(125,177,220,.18);
+  border-radius:10px;
+  background:rgba(85,145,190,.10);
+  color:#a9c9e2;
+  font-size:11px;
+  line-height:1.35;
+  text-align:center;
+  overflow-wrap:anywhere;
+}
+.profile-cover .verified-mark,
+.profile-shared .verified-mark,
+.chat-row .verified-mark,
+.profile-mini .verified-mark,
+.profile-head .verified-mark,
+.person-result .verified-mark,
+.drawer-name .verified-mark{
+  margin:0 5px 0 0;
+  vertical-align:middle;
+  flex:0 0 auto;
+}
+.profile-cover h2,
+.profile-shared b,
+.chat-info b,
+.profile-mini b,
+.head-info b,
+.person-result b,
+.drawer-name{
+  display:flex;
+  align-items:center;
+  gap:5px;
+}
