@@ -63,8 +63,8 @@ app.get("/api/users/search",auth,async(req,res)=>{
  const q=String(req.query.q||"").trim().replace(/^@/,"").slice(0,50);
  if(!q)return res.json([]);
  try{
-  const pattern="%"+q.replace(/[\\%_]/g,"\\$&")+"%";
-  const r=await pool.query("SELECT "+safeUser+" FROM users WHERE id<>$1 AND (username ILIKE $2 ESCAPE '\\\\' OR display_name ILIKE $2 ESCAPE '\\\\') ORDER BY CASE WHEN lower(username)=lower($3) THEN 0 WHEN lower(username) LIKE lower($4) THEN 1 ELSE 2 END,display_name LIMIT 20",[req.user.id,pattern,q,q+"%"]);
+  const pattern="%"+q+"%";
+  const r=await pool.query("SELECT "+safeUser+" FROM users WHERE id<>$1 AND (username ILIKE $2 OR display_name ILIKE $2) ORDER BY CASE WHEN lower(username)=lower($3) THEN 0 WHEN lower(username) LIKE lower($4) THEN 1 ELSE 2 END,display_name LIMIT 20",[req.user.id,pattern,q,q+"%"]);
   res.json(r.rows);
  }catch(e){console.error("user search",e);res.status(500).json({error:"Не удалось выполнить поиск"})}
 });
