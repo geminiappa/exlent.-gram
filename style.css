@@ -24,3 +24,37 @@ html,body,#root{width:100%;height:100%;min-height:100%;margin:0;padding:0;overfl
 .conversation{min-width:0}
 @media(min-width:761px){.sidebar{width:365px;flex:0 0 365px}.conversation{flex:1}}
 @media(max-width:760px){.search-results{top:105px;left:10px;right:10px}.sidebar{width:100%;flex:1}.conversation{width:100%}}
+
+
+/* Profile, identity and entity discovery */
+.avatar{overflow:hidden;position:relative}
+.avatar img,.drawer-avatar img,.photo-picker img{width:100%;height:100%;object-fit:cover;display:block}
+.verified{display:inline-grid;place-items:center;width:15px;height:15px;margin-left:3px;border-radius:50%;background:#3898e8;color:#fff;font-size:10px;font-weight:800;vertical-align:middle}
+.profile-mini{display:flex;flex-direction:column;gap:4px;align-items:flex-start;flex:1;min-width:0;background:transparent;color:var(--text);text-align:left}
+.profile-mini b{font-size:13px}.profile-mini small{font-size:11px;color:var(--muted)}
+.profile-head{display:flex;align-items:center;gap:11px;flex:1;background:transparent;color:var(--text);text-align:left;min-width:0}
+.profile-head .head-info{display:flex;flex-direction:column;gap:4px}
+.search-results{position:absolute;z-index:15;top:112px;left:12px;right:12px;max-height:65vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:17px;box-shadow:0 18px 48px #0007;padding:8px}
+.person-result{display:flex;align-items:center;gap:11px;width:100%;padding:9px 10px;border-radius:12px;background:transparent;color:var(--text);text-align:left}
+.person-result:hover{background:var(--hover)}.person-result>span{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}.person-result b{font-size:13px}.person-result small{font-size:11px;color:var(--muted)}.person-result i{font-style:normal;color:var(--accent);font-size:18px}
+.result-avatar{width:40px;height:40px;font-size:14px}.result-caption{padding:8px 10px 10px;color:var(--muted);font-size:10px;letter-spacing:1px;font-weight:700}.no-results{text-align:center;padding:17px;color:var(--muted);font-size:12px}
+.modal{display:flex;flex-direction:column;gap:12px;position:relative;background:var(--panel);color:var(--text);width:min(100%,410px);max-height:90dvh;overflow:auto;padding:30px;border:1px solid var(--line);border-radius:25px;box-shadow:0 24px 80px #0005}
+.modal h2{margin:0 0 5px;font-size:21px}.modal input,.modal textarea,.modal select{width:100%;min-height:48px;border:1px solid var(--line);border-radius:13px;padding:12px 14px;background:var(--panel2);color:var(--text);outline:none}.modal textarea{min-height:95px;resize:vertical}.modal select{color:var(--text)}
+.modal-close{position:absolute;right:15px;top:14px;width:30px;height:30px;border-radius:50%;background:var(--panel2);color:var(--text);font-size:20px;z-index:2}
+.photo-picker{display:flex;flex-direction:column;align-items:center;gap:9px;padding:8px 0 12px;cursor:pointer;color:var(--accent);font-size:12px}
+.photo-picker>img,.photo-picker>span{width:94px;height:94px;border-radius:50%;object-fit:cover;background:var(--accent);color:white;display:grid;place-items:center;font-size:28px;font-weight:700}
+.photo-picker input{display:none}
+.public-profile{align-items:center;text-align:center;padding-top:42px}
+.profile-large{width:104px;height:104px;font-size:32px;margin-bottom:5px}
+.public-profile h2{font-size:22px}
+.username-copy,.copy-link{background:transparent;color:var(--accent);font-size:13px;padding:8px 12px}
+.public-profile p{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font-size:13px;line-height:1.65;margin:8px 0}
+.entity-kind{font-size:11px;color:var(--muted);background:var(--panel2);border-radius:20px;padding:6px 12px;margin:2px 0 7px}
+.public-profile .primary{width:100%}.public-profile .copy-link{margin-top:0}
+.mention-link{background:transparent;color:#8bc9ff;padding:0;font:inherit;cursor:pointer}
+.message .read-ticks{letter-spacing:-3px;margin-left:5px;font-size:12px;color:#a8c5da}.message .read-ticks.read{color:#77d3ff}
+.drawer-avatar{border:0;overflow:hidden;cursor:pointer}
+.drawer-avatar img{border-radius:50%}
+.drawer-status{display:block;background:transparent;color:var(--accent);font-size:12px;padding:5px 0}
+.drawer .copy-link{padding:5px 0}
+@media(max-width:760px){.search-results{top:105px;left:10px;right:10px}.modal{padding:26px 20px;border-radius:22px}.profile-large{width:92px;height:92px}.profile-head{gap:8px}.profile-head .avatar{width:42px;height:42px}}
