@@ -285,7 +285,7 @@ app.post("/api/channels/:id/posts",auth,async(req,res)=>{
  const body=String(req.body.body||"").trim();
  const media= req.body.mediaData==null?null:String(req.body.mediaData);
  if((!body&&!media)||body.length>10000)return res.status(400).json({error:"Добавь текст или медиа (до 10000 символов)"});
- if(media&&(!/^data:image\/(png|jpeg|webp|gif);base64,/.test(media)||media.length>2800000))return res.status(413).json({error:"Изображение должно быть до 2 МБ"});
+ if(media&&(!/^data:(image\/(png|jpeg|webp|gif)|video\/[a-z0-9.+-]+|audio\/[a-z0-9.+-]+);base64,/i.test(media)||media.length>(/^data:image\//i.test(media)?2800000:28000000)))return res.status(413).json({error:"Фото до 2 МБ, видео и аудио до 20 МБ"});
  const replyToId=req.body.replyToId?Number(req.body.replyToId):null;
  if(replyToId!==null&&(!Number.isSafeInteger(replyToId)||replyToId<1))return res.status(400).json({error:"Некорректный ответ на публикацию"});
  try{
