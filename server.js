@@ -174,9 +174,15 @@ app.get("/api/channels/:id",auth,async(req,res)=>{
 });
 app.get("/api/me/channels",auth,async(req,res)=>{
  try{
-  const r=await pool.query(`SELECT e.id,e.entity_type,e.username,e.title,e.description,e.avatar_url,e.is_verified,
-   (e.created_by=$1) AS is_owner,EXISTS(SELECT 1 FROM channel_subscriptions s WHERE s.channel_id=e.id AND s.user_id=$1) AS subscribed
-   FROM public_entities e WHERE e.entity_type='channel' AND (e.created_by=$1 OR EXISTS(SELECT 1 FROM channel_subscriptions s WHERE s.channel_id=e.id AND s.user_id=$1)) ORDER BY e.title`,[req.user.id]);
+  const r=await pool.query(`SELECT e.id,e.entity_type,e.username,e.title,e.description,e.avatar_url,e.is_verified,e.verification_company,e.verification_badge,e.created_at,
+   (e.created_by=$1) AS is_owner,
+   EXISTS(SELECT 1 FROM channel_subscriptions s WHERE s.channel_id=e.id AND s.user_id=$1) AS subscribed,
+   (SELECT count(*)::int FROM channel_subscriptions s WHERE s.channel_id=e.id) AS subscriber_count,
+   (SELECT count(*)::int FROM channel_posts p WHERE p.channel_id=e.id) AS post_count,
+   (SELECT p.body FROM channel_posts p WHERE p.channel_id=e.id ORDER BY p.created_at DESC LIMIT 1) AS last_message,
+   (SELECT p.created_at FROM channel_posts p WHERE p.channel_id=e.id ORDER BY p.created_at DESC LIMIT 1) AS last_at
+   FROM public_entities e WHERE e.entity_type='channel' AND (e.created_by=$1 OR EXISTS(SELECT 1 FROM channel_subscriptions s WHERE s.channel_id=e.id AND s.user_id=$1))
+   ORDER BY COALESCE((SELECT max(p.created_at) FROM channel_posts p WHERE p.channel_id=e.id),e.created_at) DESC`,[req.user.id]);
   res.json(r.rows);
  }catch(e){console.error(e);res.status(500).json({error:"Не удалось загрузить каналы профиля"})}
 });
