@@ -977,3 +977,24 @@ input:focus,textarea:focus,select:focus{box-shadow:0 0 0 3px color-mix(in srgb,v
 .media-editor-preview:has(.audio-file-preview){height:auto;min-height:190px}
 @media(max-width:640px){.shared-entities{margin:12px 12px 16px;padding:12px}.shared-entities button{padding:8px}}
 @media(prefers-reduced-motion:reduce){.main.has-open-view .chat-window,.main.has-open-view .channel-chat,.main.has-open-view .profile-panel,.message-row,.typing-mini-avatar{animation:none!important}}
+
+
+/* Conversation transitions, message entrance, notices and interactive reactions */
+.conversation:not(.no-active) .conversation-head{animation:exlentHeaderIn .24s ease-out both}
+.conversation:not(.no-active)>.messages{animation:exlentMessagesIn .3s cubic-bezier(.2,.75,.25,1) both}
+@keyframes exlentHeaderIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes exlentMessagesIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.message-wrap{animation:exlentMessagePop .22s cubic-bezier(.2,.8,.2,1) both}
+@keyframes exlentMessagePop{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+.message-context-menu{animation:exlentMenuPop .16s cubic-bezier(.2,.8,.2,1) both;transform-origin:top right;box-shadow:0 16px 48px rgba(0,0,0,.22);backdrop-filter:blur(18px)}
+@keyframes exlentMenuPop{from{opacity:0;transform:translateY(5px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+.context-reactions button{transition:transform .18s cubic-bezier(.2,.8,.2,1),background .18s}
+.context-reactions button:hover{transform:translateY(-4px) scale(1.16)}
+.reaction{transition:transform .18s cubic-bezier(.2,.8,.2,1),background .18s,border-color .18s}
+.reaction:active,.context-reactions button:active{transform:scale(.88)}
+.toast{animation:exlentToastIn .24s cubic-bezier(.2,.8,.2,1) both;box-shadow:0 12px 38px rgba(0,0,0,.2);backdrop-filter:blur(16px)}
+@keyframes exlentToastIn{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+.chat-row{transition:background .18s ease,transform .18s ease,box-shadow .18s ease}
+.chat-row:active{transform:scale(.99)}
+.conversation-head .head-info span{transition:color .2s ease}
+@media(prefers-reduced-motion:reduce){.conversation:not(.no-active) .conversation-head,.conversation:not(.no-active)>.messages,.message-wrap,.message-context-menu,.toast{animation:none!important}}
