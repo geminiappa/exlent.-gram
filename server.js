@@ -208,9 +208,10 @@ app.get("/api/me/channels",auth,async(req,res)=>{
 });
 app.post("/api/channels/:id/follow",auth,async(req,res)=>{
  try{
-  const c=await pool.query("SELECT id,created_by FROM public_entities WHERE id=$1 AND entity_type='channel'",[req.params.id]);
+  const c=await pool.query("SELECT id,created_by,is_public FROM public_entities WHERE id::text=$1::text AND entity_type='channel'",[req.params.id]);
   if(!c.rowCount)return res.status(404).json({error:"Канал не найден"});
   const exists=await pool.query("SELECT 1 FROM channel_subscriptions WHERE channel_id=$1 AND user_id=$2::text",[req.params.id,req.user.id]);
+  if(!c.rows[0].is_public&&!exists.rowCount&&c.rows[0].created_by.toString()!==String(req.user.id))return res.status(403).json({error:"Вступить в приватный канал можно по приглашению"});
   if(exists.rowCount)await pool.query("DELETE FROM channel_subscriptions WHERE channel_id=$1 AND user_id=$2::text",[req.params.id,req.user.id]);
   else await pool.query("INSERT INTO channel_subscriptions(channel_id,user_id) VALUES($1,$2::text) ON CONFLICT DO NOTHING",[req.params.id,req.user.id]);
   const count=await pool.query("SELECT count(*)::int AS n FROM channel_subscriptions WHERE channel_id=$1",[req.params.id]);
