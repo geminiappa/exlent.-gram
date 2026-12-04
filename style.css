@@ -1155,3 +1155,31 @@ button,a,label,input,textarea,select{-webkit-tap-highlight-color:transparent}but
 .profile-media-item audio{width:calc(100% - 12px);min-width:0}
 @media(max-width:760px){.profile-panel{overflow-y:auto!important;max-height:100dvh!important}.profile-media-section{flex-shrink:0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}.profile-media-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.profile-media-item{min-height:88px}.profile-media-item img,.profile-media-item video{height:88px}}
 @media(min-width:761px){.profile-panel{max-height:min(900px,calc(100dvh - 48px))}.profile-media-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Exlent WebRTC calling */
+.calls-modal{width:min(520px,calc(100vw - 28px));max-height:min(720px,calc(100dvh - 32px));overflow:auto;padding:22px;border-radius:24px}
+.calls-modal>header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.calls-modal>header small{font-size:10px;letter-spacing:.16em;color:var(--muted)}
+.calls-modal>header h2{font-size:26px;margin:5px 0 0}
+.calls-subtitle{font-size:13px;font-weight:700;margin:10px 0;color:var(--muted)}
+.call-history-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);min-width:0}
+.call-history-row>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.call-history-row b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.call-history-row small{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.call-history-row>button{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--text);font-size:18px}
+.calls-empty{min-height:190px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:var(--muted);text-align:center}
+.calls-empty>span{font-size:36px}.calls-empty b{color:var(--text)}.calls-empty small{font-size:12px}
+.calls-network-note{margin-top:16px;padding:11px 13px;border-radius:12px;background:var(--surface-2);font-size:11px;color:var(--muted);line-height:1.5}
+.call-overlay{position:fixed;inset:0;z-index:1600;background:#08090d;display:grid;place-items:center;padding:16px;color:#fff}
+.call-stage{width:min(100%,720px);height:min(820px,calc(100dvh - 32px));position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:28px;background:radial-gradient(ellipse at 50% 35%,#252936,#0b0d12 70%)}
+.call-peer-card{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.call-peer-card .avatar{width:112px;height:112px;border-radius:50%;font-size:38px;box-shadow:0 0 0 12px #ffffff0a,0 0 60px #ffffff18}
+.call-peer-card b{font-size:23px}.call-peer-card span{font-size:13px;color:#b7bdc8}
+.call-topline{position:absolute;top:20px;left:22px;right:22px;display:flex;justify-content:space-between;gap:10px;color:#c6cad2;font-size:12px}
+.call-controls{position:absolute;bottom:max(22px,env(safe-area-inset-bottom));left:12px;right:12px;display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap}
+.call-controls button{min-height:48px;padding:0 18px;border:1px solid #ffffff20;border-radius:999px;background:#ffffff16;color:white;font-weight:650;backdrop-filter:blur(12px)}
+.call-controls .call-hangup{background:#d83d49;border-color:#d83d49}.call-controls .call-accept{background:#229d66;border-color:#229d66}
+.call-controls button.is-off{background:#343943;color:#ffb9bd}
+.call-remote-video{width:100%;height:100%;object-fit:cover;background:#08090d}
+.call-local-video{position:absolute;right:18px;bottom:104px;width:clamp(92px,22%,160px);aspect-ratio:3/4;object-fit:cover;border:1px solid #ffffff50;border-radius:16px;background:#20232a;box-shadow:0 8px 30px #0008}
+@media(max-width:760px){.calls-modal{width:calc(100vw - 18px);max-height:calc(100dvh - 20px);padding:18px;border-radius:22px}.call-overlay{padding:0}.call-stage{width:100%;height:100dvh;max-height:100dvh;border-radius:0}.call-topline{top:max(18px,env(safe-area-inset-top));left:18px;right:18px}.call-controls{bottom:max(26px,env(safe-area-inset-bottom));gap:8px}.call-controls button{min-height:50px;padding:0 15px}.call-peer-card .avatar{width:104px;height:104px}.call-local-video{right:12px;bottom:118px;width:108px}}
