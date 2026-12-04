@@ -9,6 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { timingSafeEqual, randomUUID, createHmac } from "node:crypto";
 import multer from "multer";
+import webpush from "web-push";
 
 const dir=path.dirname(fileURLToPath(import.meta.url));
 const app=express();
@@ -20,6 +21,11 @@ if(!process.env.DATABASE_URL||!secret) throw Error("DATABASE_URL and JWT_SECRET 
 app.use(cors());
 app.use(express.json({limit:"30mb"}));
 const mediaUpload=multer({storage:multer.memoryStorage(),limits:{fileSize:25*1024*1024}});
+const vapidPublicKey=process.env.VAPID_PUBLIC_KEY||"";
+const vapidPrivateKey=process.env.VAPID_PRIVATE_KEY||"";
+const pushReady=!!(vapidPublicKey&&vapidPrivateKey);
+if(pushReady)webpush.setVapidDetails(process.env.VAPID_SUBJECT||"mailto:admin@exlent.app",vapidPublicKey,vapidPrivateKey);
+async function sendUserPush(userId,payload){if(!pushReady)return;try{const r=await pool.query("SELECT endpoint,subscription FROM push_subscriptions WHERE user_id=$1",[String(userId)]);await Promise.all(r.rows.map(async row=>{try{await webpush.sendNotification(row.subscription,JSON.stringify(payload),{TTL:60,urgency:"high"})}catch(e){if(e.statusCode===404||e.statusCode===410)await pool.query("DELETE FROM push_subscriptions WHERE endpoint=$1",[row.endpoint]);else console.error("push delivery",e.statusCode||e.message)}}))}catch(e){console.error("push send",e.message)}}
 
 const auth=(req,res,next)=>{
   try{req.user=jwt.verify((req.headers.authorization||"").replace(/^Bearer /,""),secret);next()}
@@ -80,6 +86,8 @@ await pool.query(`CREATE TABLE IF NOT EXISTS scheduled_messages (
 await pool.query("CREATE INDEX IF NOT EXISTS scheduled_messages_due_idx ON scheduled_messages(send_at) WHERE sent_at IS NULL");
 await pool.query("CREATE TABLE IF NOT EXISTS call_history (id text PRIMARY KEY, conversation_id text NOT NULL, caller_id text NOT NULL, callee_id text NOT NULL, video boolean NOT NULL DEFAULT false, status text NOT NULL DEFAULT 'ringing', created_at timestamptz NOT NULL DEFAULT now(), started_at timestamptz, ended_at timestamptz)");
 await pool.query("CREATE INDEX IF NOT EXISTS call_history_users_idx ON call_history(caller_id,callee_id,created_at DESC)");
+await pool.query(`CREATE TABLE IF NOT EXISTS push_subscriptions (endpoint text PRIMARY KEY, user_id text NOT NULL, subscription jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`);
+await pool.query("CREATE INDEX IF NOT EXISTS push_subscriptions_user_idx ON push_subscriptions(user_id)");
 
 await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS verification_company text");
 await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen timestamptz NOT NULL DEFAULT now()");
@@ -153,6 +161,9 @@ await pool.query(`CREATE TABLE IF NOT EXISTS message_reactions (
  UNIQUE(message_id,user_id,emoji)
 )`);
 
+app.get("/api/push/config",auth,(req,res)=>res.json({enabled:pushReady,publicKey:pushReady?vapidPublicKey:null}));
+app.post("/api/push/subscribe",auth,async(req,res)=>{try{if(!pushReady)return res.status(503).json({error:"Push не настроен на сервере"});const sub=req.body.subscription;if(!sub?.endpoint||!sub?.keys?.p256dh||!sub?.keys?.auth)return res.status(400).json({error:"Некорректная подписка"});await pool.query("INSERT INTO push_subscriptions(endpoint,user_id,subscription,updated_at) VALUES($1,$2,$3::jsonb,now()) ON CONFLICT(endpoint) DO UPDATE SET user_id=EXCLUDED.user_id,subscription=EXCLUDED.subscription,updated_at=now()",[sub.endpoint,req.user.id,JSON.stringify(sub)]);res.json({ok:true})}catch(e){console.error("push subscribe",e);res.status(500).json({error:"Не удалось включить push"})}});
+app.delete("/api/push/subscribe",auth,async(req,res)=>{try{if(req.body?.endpoint)await pool.query("DELETE FROM push_subscriptions WHERE endpoint=$1 AND user_id=$2",[req.body.endpoint,req.user.id]);else await pool.query("DELETE FROM push_subscriptions WHERE user_id=$1",[req.user.id]);res.json({ok:true})}catch(e){res.status(500).json({error:"Не удалось отключить push"})}});
 app.get("/api/health",async(req,res)=>{try{await pool.query("SELECT 1");res.json({ok:true,app:"exlent."})}catch{res.status(503).json({ok:false})}});
 app.post("/api/auth/register",async(req,res)=>{
  try{
@@ -526,6 +537,8 @@ app.post("/api/chats/:id/messages",auth,async(req,res)=>{
   if(replyTo){msg.reply_to=(await pool.query("SELECT m.id,m.body,m.sender_id,u.display_name FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.id::text=$1",[replyTo])).rows[0]}
   msg.username=req.user.username;msg.display_name=req.user.displayName;
   for(const member of members.rows)io.to("user:"+member.user_id).emit("message",msg);
+  const recipientIds=members.rows.map(m=>m.user_id).filter(id=>String(id)!==String(req.user.id));
+  for(const recipientId of recipientIds){const muted=await pool.query("SELECT muted_until FROM chat_user_settings WHERE user_id=$1 AND conversation_id=$2",[recipientId,req.params.id]);if(!muted.rows[0]?.muted_until||new Date(muted.rows[0].muted_until)<new Date())sendUserPush(recipientId,{title:"Exlent · "+(req.user.displayName||req.user.username),body:body.slice(0,180),conversationId:req.params.id,tag:"exlent-chat-"+req.params.id,url:"/?chat="+encodeURIComponent(req.params.id)});}
   res.status(201).json(msg);
  }catch(e){console.error(e);res.status(500).json({error:"Не удалось отправить сообщение"})}
 });
