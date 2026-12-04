@@ -1183,3 +1183,15 @@ button,a,label,input,textarea,select{-webkit-tap-highlight-color:transparent}but
 .call-remote-video{width:100%;height:100%;object-fit:cover;background:#08090d}
 .call-local-video{position:absolute;right:18px;bottom:104px;width:clamp(92px,22%,160px);aspect-ratio:3/4;object-fit:cover;border:1px solid #ffffff50;border-radius:16px;background:#20232a;box-shadow:0 8px 30px #0008}
 @media(max-width:760px){.calls-modal{width:calc(100vw - 18px);max-height:calc(100dvh - 20px);padding:18px;border-radius:22px}.call-overlay{padding:0}.call-stage{width:100%;height:100dvh;max-height:100dvh;border-radius:0}.call-topline{top:max(18px,env(safe-area-inset-top));left:18px;right:18px}.call-controls{bottom:max(26px,env(safe-area-inset-bottom));gap:8px}.call-controls button{min-height:50px;padding:0 15px}.call-peer-card .avatar{width:104px;height:104px}.call-local-video{right:12px;bottom:118px;width:108px}}
+
+
+/* Call audio device controls */
+.call-device-settings-button{background:#ffffff20!important;border-color:#ffffff35!important}
+.call-device-settings{position:absolute;z-index:8;left:50%;bottom:92px;transform:translateX(-50%);width:min(390px,calc(100% - 28px));padding:18px;border:1px solid #ffffff24;border-radius:20px;background:rgba(20,22,28,.96);color:#f5f6f8;box-shadow:0 20px 70px #0009;backdrop-filter:blur(24px);display:grid;gap:13px}
+.call-device-settings header{display:flex;align-items:center;justify-content:space-between;font-size:15px}
+.call-device-settings header button{width:30px;height:30px;border:0;border-radius:50%;background:#ffffff16;color:#fff;font-size:21px}
+.call-device-settings label{display:grid;gap:7px;color:#c6cad2;font-size:12px;font-weight:650}
+.call-device-settings select{width:100%;min-height:44px;padding:0 12px;border:1px solid #ffffff20;border-radius:12px;background:#2b2f38;color:#fff;font:inherit;font-size:13px;outline:none}
+.call-device-settings select:focus{border-color:#ffffff70}
+.call-device-settings p{margin:0;color:#aeb4bf;font-size:11px;line-height:1.5}
+@media(max-width:760px){.call-device-settings{bottom:160px;width:calc(100% - 24px);padding:16px}.call-controls{gap:7px}.call-device-settings-button{order:-1}}
