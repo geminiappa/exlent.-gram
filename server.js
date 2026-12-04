@@ -232,6 +232,19 @@ app.post("/api/channels/:id/posts",auth,async(req,res)=>{
   res.status(201).json({...p.rows[0],...u.rows[0]});
  }catch(e){console.error(e);res.status(500).json({error:"Не удалось опубликовать запись"})}
 });
+app.patch("/api/channels/:id/posts/:postId",auth,async(req,res)=>{
+ const body=String(req.body.body||"").trim();
+ if(!body||body.length>10000)return res.status(400).json({error:"Публикация не должна быть пустой или длиннее 10000 символов"});
+ try{
+  const access=await pool.query(`SELECT (e.created_by::text=$2::text) AS is_owner,
+   COALESCE((SELECT (a.permissions->>'edit_messages')::boolean FROM channel_admins a WHERE a.channel_id=e.id::text AND a.user_id=$2::text),false) AS can_edit
+   FROM public_entities e WHERE e.id::text=$1::text AND e.entity_type='channel'`,[req.params.id,req.user.id]);
+  if(!access.rowCount||(!access.rows[0].is_owner&&!access.rows[0].can_edit))return res.status(403).json({error:"Недостаточно прав для изменения публикации"});
+  const updated=await pool.query("UPDATE channel_posts SET body=$1 WHERE id=$2 AND channel_id=$3 RETURNING id,body,media_data,created_at",[body,req.params.postId,req.params.id]);
+  if(!updated.rowCount)return res.status(404).json({error:"Публикация не найдена"});
+  res.json(updated.rows[0]);
+ }catch(e){console.error(e);res.status(500).json({error:"Не удалось изменить публикацию"})}
+});
 app.delete("/api/channels/:id/posts/:postId",auth,async(req,res)=>{
  try{
   const r=await pool.query(`DELETE FROM channel_posts p USING public_entities e
