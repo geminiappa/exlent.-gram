@@ -176,7 +176,7 @@ app.get("/api/resolve/:username",auth,async(req,res)=>{
  if(!/^[a-z0-9_]{3,32}$/.test(username))return res.status(400).json({error:"Некорректная ссылка"});
  try{
   const u=await pool.query(`SELECT u.id,'user' AS entity_type,u.username,u.display_name AS title,u.bio AS description,u.avatar_url,u.created_at,u.is_verified,u.verification_company,u.verification_badge,u.is_premium,u.premium_until,u.profile_icon,u.featured_channel_id,
- (SELECT json_build_object('id',fc.id,'username',fc.username,'title',fc.title,'avatar_url',fc.avatar_url,'is_verified',fc.is_verified) FROM public_entities fc WHERE fc.id=u.featured_channel_id AND fc.entity_type='channel' AND fc.is_public=true) AS featured_channel
+ (SELECT json_build_object('id',fc.id,'username',fc.username,'title',fc.title,'avatar_url',fc.avatar_url,'is_verified',fc.is_verified) FROM public_entities fc WHERE fc.id::text=u.featured_channel_id::text AND fc.entity_type='channel' AND fc.is_public=true) AS featured_channel
  FROM users u WHERE lower(u.username)=lower($1)`,[username]);
   if(u.rows[0])return res.json(u.rows[0]);
   const e=await pool.query("SELECT id,entity_type,username,title,description,avatar_url,created_at,is_verified,verification_company,verification_badge FROM public_entities WHERE lower(username)=lower($1) AND (entity_type<>'channel' OR is_public=true OR created_by::text=$2::text OR EXISTS(SELECT 1 FROM channel_subscriptions s WHERE s.channel_id=public_entities.id::text AND s.user_id=$2::text))",[username,req.user.id]);
