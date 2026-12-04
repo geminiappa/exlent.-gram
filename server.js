@@ -28,7 +28,7 @@ const auth=(req,res,next)=>{
 const mediaAuth=(req,res,next)=>{try{req.user=jwt.verify(req.query.token||(req.headers.authorization||"").replace(/^Bearer /,""),secret);next()}catch{return res.status(401).json({error:"Требуется вход"})}};
 const panelAuth=(req,res,next)=>{const expected=process.env.PANEL_ADMIN_KEY||"";const supplied=String(req.headers["x-panel-key"]||"");if(!expected)return res.status(503).json({error:"Панель не настроена: добавьте PANEL_ADMIN_KEY в переменные Render"});const a=Buffer.from(expected),b=Buffer.from(supplied);if(a.length!==b.length||!timingSafeEqual(a,b))return res.status(401).json({error:"Неверный ключ доступа"});next()};
 const makeToken=u=>jwt.sign({id:u.id,username:u.username,displayName:u.display_name},secret,{expiresIn:"30d"});
-const safeUser="id,username,display_name,avatar_url,bio,is_verified,verification_company,verification_badge,is_premium,premium_until,profile_icon";
+const safeUser="id,username,display_name,avatar_url,bio,is_verified,verification_company,verification_badge,is_premium,premium_until,profile_icon,featured_channel_id";
 const chatSql=`
 SELECT c.id,c.title,c.is_group,c.created_at,
  (SELECT json_build_object('id',u.id,'username',u.username,'display_name',u.display_name,'avatar_url',u.avatar_url,'bio',u.bio,'is_verified',u.is_verified,'verification_company',u.verification_company,'verification_badge',u.verification_badge)
@@ -53,6 +53,7 @@ await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS verification_badge 
 await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_premium boolean NOT NULL DEFAULT false");
 await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS premium_until timestamptz");
 await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_icon text");
+await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS featured_channel_id text");
 
 await pool.query(`CREATE TABLE IF NOT EXISTS public_entities (
  id text PRIMARY KEY DEFAULT gen_random_uuid()::text,
@@ -138,6 +139,18 @@ app.post("/api/auth/login",async(req,res)=>{
  }catch{res.status(500).json({error:"Ошибка входа"})}
 });
 app.get("/api/me",auth,async(req,res)=>{const r=await pool.query("SELECT "+safeUser+",privacy_settings,last_seen FROM users WHERE id=$1",[req.user.id]);res.json(r.rows[0]||null)});
+app.patch("/api/me/featured-channel",auth,async(req,res)=>{
+ try{
+  const channelId=req.body.channelId==null||req.body.channelId===""?null:String(req.body.channelId);
+  if(channelId){
+   const allowed=await pool.query("SELECT e.id FROM public_entities e WHERE e.id::text=$1 AND e.entity_type=$3 AND e.is_public=true AND (e.created_by::text=$2::text OR EXISTS(SELECT 1 FROM channel_subscriptions s WHERE s.channel_id=e.id::text AND s.user_id=$2::text))",[channelId,req.user.id,"channel"]);
+   if(!allowed.rowCount)return res.status(400).json({error:"Можно выбрать только публичный канал, на который ты подписан или который создал"});
+  }
+  await pool.query("UPDATE users SET featured_channel_id=$1 WHERE id=$2",[channelId,req.user.id]);
+  const r=await pool.query("SELECT u.featured_channel_id,(SELECT json_build_object('id',e.id,'username',e.username,'title',e.title,'avatar_url',e.avatar_url,'is_verified',e.is_verified) FROM public_entities e WHERE e.id=u.featured_channel_id AND e.entity_type='channel' AND e.is_public=true) AS featured_channel FROM users u WHERE u.id=$1",[req.user.id]);
+  res.json(r.rows[0]||{featured_channel_id:null,featured_channel:null});
+ }catch(e){console.error(e);res.status(500).json({error:"Не удалось обновить канал профиля"})}
+});
 app.get("/api/me/privacy",auth,async(req,res)=>{const r=await pool.query("SELECT privacy_settings FROM users WHERE id=$1",[req.user.id]);res.json(r.rows[0]?.privacy_settings||{lastSeen:"everyone",readReceipts:true})});
 app.patch("/api/me/privacy",auth,async(req,res)=>{const lastSeen=["everyone","nobody"].includes(req.body.lastSeen)?req.body.lastSeen:"everyone";const readReceipts=req.body.readReceipts!==false;const settings={lastSeen,readReceipts};await pool.query("UPDATE users SET privacy_settings=$1::jsonb WHERE id=$2",[JSON.stringify(settings),req.user.id]);publishPresence(req.user.id,!!presence.get(req.user.id)?.size);res.json(settings)});
 app.get("/api/users/:id/status",auth,async(req,res)=>{try{const r=await pool.query("SELECT id,last_seen,privacy_settings FROM users WHERE id::text=$1",[req.params.id]);if(!r.rowCount)return res.sendStatus(404);const row=r.rows[0],visible=req.user.id===row.id||row.privacy_settings?.lastSeen!=="nobody";const online=visible&&!!(presence.get(row.id)?.size);res.json({online,last_seen:visible?row.last_seen:null,hidden:!visible})}catch(e){res.status(500).json({error:"Не удалось получить статус"})}});
@@ -162,7 +175,9 @@ app.get("/api/resolve/:username",auth,async(req,res)=>{
  const username=String(req.params.username||"").trim().replace(/^@/,"").toLowerCase();
  if(!/^[a-z0-9_]{3,32}$/.test(username))return res.status(400).json({error:"Некорректная ссылка"});
  try{
-  const u=await pool.query("SELECT id,'user' AS entity_type,username,display_name AS title,bio AS description,avatar_url,created_at,is_verified,verification_company,verification_badge,is_premium,premium_until,profile_icon FROM users WHERE lower(username)=lower($1)",[username]);
+  const u=await pool.query(`SELECT u.id,'user' AS entity_type,u.username,u.display_name AS title,u.bio AS description,u.avatar_url,u.created_at,u.is_verified,u.verification_company,u.verification_badge,u.is_premium,u.premium_until,u.profile_icon,u.featured_channel_id,
+ (SELECT json_build_object('id',fc.id,'username',fc.username,'title',fc.title,'avatar_url',fc.avatar_url,'is_verified',fc.is_verified) FROM public_entities fc WHERE fc.id=u.featured_channel_id AND fc.entity_type='channel' AND fc.is_public=true) AS featured_channel
+ FROM users u WHERE lower(u.username)=lower($1)`,[username]);
   if(u.rows[0])return res.json(u.rows[0]);
   const e=await pool.query("SELECT id,entity_type,username,title,description,avatar_url,created_at,is_verified,verification_company,verification_badge FROM public_entities WHERE lower(username)=lower($1) AND (entity_type<>'channel' OR is_public=true OR created_by::text=$2::text OR EXISTS(SELECT 1 FROM channel_subscriptions s WHERE s.channel_id=public_entities.id::text AND s.user_id=$2::text))",[username,req.user.id]);
   if(e.rows[0])return res.json(e.rows[0]);
@@ -209,7 +224,7 @@ app.get("/api/channels/:id",auth,async(req,res)=>{
 });
 app.get("/api/me/channels",auth,async(req,res)=>{
  try{
-  const r=await pool.query(`SELECT e.id,e.entity_type,e.username,e.title,e.description,e.avatar_url,e.is_verified,e.verification_company,e.verification_badge,e.created_at,
+  const r=await pool.query(`SELECT e.id,e.entity_type,e.username,e.title,e.description,e.avatar_url,e.is_public,e.is_verified,e.verification_company,e.verification_badge,e.created_at,
    (e.created_by::text=$1::text) AS is_owner,
    EXISTS(SELECT 1 FROM channel_subscriptions s WHERE s.channel_id=e.id::text AND s.user_id=$1::text) AS subscribed,
    (SELECT count(*)::int FROM channel_subscriptions s WHERE s.channel_id=e.id::text) AS subscriber_count,
