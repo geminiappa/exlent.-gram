@@ -164,8 +164,8 @@ app.get("/api/channels/:id",auth,async(req,res)=>{
   const c=await pool.query(`SELECT e.id,e.username,e.title,e.description,e.avatar_url,e.created_at,e.is_verified,e.verification_company,e.verification_badge,e.created_by,
    (SELECT count(*)::int FROM channel_subscriptions s WHERE s.channel_id=e.id::text) AS subscriber_count,
    (SELECT count(*)::int FROM channel_posts p WHERE p.channel_id=e.id::text) AS post_count,
-   EXISTS(SELECT 1 FROM channel_subscriptions s WHERE s.channel_id=e.id::text AND s.user_id=$2) AS subscribed,
-   (e.created_by=$2) AS is_owner
+   EXISTS(SELECT 1 FROM channel_subscriptions s WHERE s.channel_id=e.id::text AND s.user_id=$2::text) AS subscribed,
+   (e.created_by::text=$2::text) AS is_owner
    FROM public_entities e WHERE e.id=$1 AND e.entity_type='channel'`,[req.params.id,req.user.id]);
   if(!c.rowCount)return res.status(404).json({error:"Канал не найден"});
   const posts=await pool.query("SELECT p.id,p.body,p.media_data,p.created_at,u.username,u.display_name,u.avatar_url FROM channel_posts p JOIN users u ON u.id::text=p.author_id WHERE p.channel_id=$1 ORDER BY p.created_at DESC LIMIT 100",[req.params.id]);
@@ -176,13 +176,13 @@ app.get("/api/channels/:id",auth,async(req,res)=>{
 app.get("/api/me/channels",auth,async(req,res)=>{
  try{
   const r=await pool.query(`SELECT e.id,e.entity_type,e.username,e.title,e.description,e.avatar_url,e.is_verified,e.verification_company,e.verification_badge,e.created_at,
-   (e.created_by=$1) AS is_owner,
-   EXISTS(SELECT 1 FROM channel_subscriptions s WHERE s.channel_id=e.id::text AND s.user_id=$1) AS subscribed,
+   (e.created_by::text=$1::text) AS is_owner,
+   EXISTS(SELECT 1 FROM channel_subscriptions s WHERE s.channel_id=e.id::text AND s.user_id=$1::text) AS subscribed,
    (SELECT count(*)::int FROM channel_subscriptions s WHERE s.channel_id=e.id::text) AS subscriber_count,
    (SELECT count(*)::int FROM channel_posts p WHERE p.channel_id=e.id::text) AS post_count,
    (SELECT COALESCE(NULLIF(p.body,''),CASE WHEN p.media_data IS NOT NULL THEN 'Фото' ELSE 'Публикация' END) FROM channel_posts p WHERE p.channel_id=e.id::text ORDER BY p.created_at DESC LIMIT 1) AS last_message,
    (SELECT p.created_at FROM channel_posts p WHERE p.channel_id=e.id::text ORDER BY p.created_at DESC LIMIT 1) AS last_at
-   FROM public_entities e WHERE e.entity_type='channel' AND (e.created_by=$1 OR EXISTS(SELECT 1 FROM channel_subscriptions s WHERE s.channel_id=e.id::text AND s.user_id=$1))
+   FROM public_entities e WHERE e.entity_type='channel' AND (e.created_by=$1 OR EXISTS(SELECT 1 FROM channel_subscriptions s WHERE s.channel_id=e.id::text AND s.user_id=$1::text))
    ORDER BY COALESCE((SELECT max(p.created_at) FROM channel_posts p WHERE p.channel_id=e.id::text),e.created_at) DESC`,[req.user.id]);
   res.json(r.rows);
  }catch(e){console.error(e);res.status(500).json({error:"Не удалось загрузить каналы профиля"})}
@@ -191,9 +191,9 @@ app.post("/api/channels/:id/follow",auth,async(req,res)=>{
  try{
   const c=await pool.query("SELECT id,created_by FROM public_entities WHERE id=$1 AND entity_type='channel'",[req.params.id]);
   if(!c.rowCount)return res.status(404).json({error:"Канал не найден"});
-  const exists=await pool.query("SELECT 1 FROM channel_subscriptions WHERE channel_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
-  if(exists.rowCount)await pool.query("DELETE FROM channel_subscriptions WHERE channel_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
-  else await pool.query("INSERT INTO channel_subscriptions(channel_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING",[req.params.id,req.user.id]);
+  const exists=await pool.query("SELECT 1 FROM channel_subscriptions WHERE channel_id=$1 AND user_id=$2::text",[req.params.id,req.user.id]);
+  if(exists.rowCount)await pool.query("DELETE FROM channel_subscriptions WHERE channel_id=$1 AND user_id=$2::text",[req.params.id,req.user.id]);
+  else await pool.query("INSERT INTO channel_subscriptions(channel_id,user_id) VALUES($1,$2::text) ON CONFLICT DO NOTHING",[req.params.id,req.user.id]);
   const count=await pool.query("SELECT count(*)::int AS n FROM channel_subscriptions WHERE channel_id=$1",[req.params.id]);
   res.json({subscribed:!exists.rowCount,subscriber_count:count.rows[0].n});
  }catch(e){console.error(e);res.status(500).json({error:"Не удалось обновить подписку"})}
