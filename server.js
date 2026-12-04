@@ -194,7 +194,7 @@ app.get("/api/channels/:id",auth,async(req,res)=>{
    FROM public_entities e WHERE e.id::text=$1::text AND e.entity_type='channel'`,[req.params.id,req.user.id]);
   if(!c.rowCount)return res.status(404).json({error:"Канал не найден"});
   if(!c.rows[0].is_public&&!c.rows[0].is_owner&&!c.rows[0].subscribed&&!c.rows[0].is_admin)return res.status(404).json({error:"Это приватный канал"});
-  const posts=await pool.query(`SELECT p.id,p.body,p.media_data,p.created_at,p.reply_to_id,u.username,u.display_name,u.avatar_url,
+  const posts=await pool.query(`SELECT p.id,p.author_id,p.body,p.media_data,p.created_at,p.reply_to_id,u.username,u.display_name,u.avatar_url,
    CASE WHEN parent.id IS NULL THEN NULL ELSE json_build_object('id',parent.id,'body',parent.body,'author_id',parent.author_id) END AS reply_to,
    COALESCE((SELECT json_agg(json_build_object('emoji',x.emoji,'count',x.cnt,'mine',x.mine)) FROM
     (SELECT emoji,count(*)::int AS cnt,bool_or(user_id=$2::text) AS mine FROM channel_post_reactions WHERE post_id=p.id GROUP BY emoji) x),'[]'::json) AS reactions
@@ -237,16 +237,20 @@ app.post("/api/channels/:id/posts",auth,async(req,res)=>{
  const media= req.body.mediaData==null?null:String(req.body.mediaData);
  if((!body&&!media)||body.length>10000)return res.status(400).json({error:"Добавь текст или медиа (до 10000 символов)"});
  if(media&&(!/^data:image\/(png|jpeg|webp|gif);base64,/.test(media)||media.length>2800000))return res.status(413).json({error:"Изображение должно быть до 2 МБ"});
+ const replyToId=req.body.replyToId?Number(req.body.replyToId):null;
+ if(replyToId!==null&&(!Number.isSafeInteger(replyToId)||replyToId<1))return res.status(400).json({error:"Некорректный ответ на публикацию"});
  try{
-  const c=await pool.query(`SELECT e.id,(e.created_by::text=$2::text) AS is_owner,
-   COALESCE((SELECT (a.permissions->>'post_messages')::boolean FROM channel_admins a WHERE a.channel_id=e.id::text AND a.user_id=$2::text),false) AS can_post
+  const c=await pool.query(`SELECT e.id,(e.created_by::text=$2::text) AS is_owner,e.discussion_enabled,
+   COALESCE((SELECT (a.permissions->>'post_messages')::boolean FROM channel_admins a WHERE a.channel_id=e.id::text AND a.user_id=$2::text),false) AS can_post,
+   EXISTS(SELECT 1 FROM channel_subscriptions s WHERE s.channel_id=e.id::text AND s.user_id=$2::text) AS subscribed
    FROM public_entities e WHERE e.id::text=$1::text AND e.entity_type='channel'`,[req.params.id,req.user.id]);
-  if(!c.rowCount||(!c.rows[0].is_owner&&!c.rows[0].can_post))return res.status(403).json({error:"Недостаточно прав для публикации"});
-  const replyToId=req.body.replyToId?Number(req.body.replyToId):null;
-  if(replyToId!==null&&(!Number.isSafeInteger(replyToId)||replyToId<1))return res.status(400).json({error:"Некорректный ответ на публикацию"});
+  if(!c.rowCount)return res.status(404).json({error:"Канал не найден"});
+  const canReply=replyToId!==null&&c.rows[0].discussion_enabled&&c.rows[0].subscribed;
+  if(!c.rows[0].is_owner&&!c.rows[0].can_post&&!canReply)return res.status(403).json({error:"Недостаточно прав для публикации или обсуждения"});
+
   let replyTo=null;
   if(replyToId!==null){const parent=await pool.query("SELECT id,body,author_id FROM channel_posts WHERE id=$1 AND channel_id=$2",[replyToId,req.params.id]);if(!parent.rowCount)return res.status(400).json({error:"Публикация для ответа не найдена"});replyTo=parent.rows[0]}
-  const p=await pool.query("INSERT INTO channel_posts(channel_id,author_id,body,media_data,reply_to_id) VALUES($1,$2,$3,$4,$5) RETURNING id,body,media_data,created_at,reply_to_id",[req.params.id,req.user.id,body,media,replyToId]);
+  const p=await pool.query("INSERT INTO channel_posts(channel_id,author_id,body,media_data,reply_to_id) VALUES($1,$2::text,$3,$4,$5) RETURNING id,author_id,body,media_data,created_at,reply_to_id",[req.params.id,req.user.id,body,media,replyToId]);
   const u=await pool.query("SELECT username,display_name,avatar_url FROM users WHERE id=$1",[req.user.id]);
   res.status(201).json({...p.rows[0],...u.rows[0],reply_to:replyTo,reactions:[]});
  }catch(e){console.error(e);res.status(500).json({error:"Не удалось опубликовать запись"})}
