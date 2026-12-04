@@ -31,7 +31,7 @@ const makeToken=u=>jwt.sign({id:u.id,username:u.username,displayName:u.display_n
 const safeUser="id,username,display_name,avatar_url,bio,is_verified,verification_company,verification_badge,is_premium,premium_until,profile_icon,featured_channel_id";
 const chatSql=`
 SELECT c.id,c.title,c.is_group,c.created_at,
- (SELECT json_build_object('id',u.id,'username',u.username,'display_name',u.display_name,'avatar_url',u.avatar_url,'bio',u.bio,'is_verified',u.is_verified,'verification_company',u.verification_company,'verification_badge',u.verification_badge)
+ (SELECT json_build_object('id',u.id,'username',u.username,'display_name',u.display_name,'avatar_url',u.avatar_url,'bio',u.bio,'is_verified',u.is_verified,'verification_company',u.verification_company,'verification_badge',u.verification_badge,'profile_icon',u.profile_icon)
   FROM conversation_members other JOIN users u ON u.id=other.user_id
   WHERE other.conversation_id=c.id AND other.user_id<>$1 LIMIT 1) peer,
  (SELECT body FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) last_message,
