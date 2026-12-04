@@ -1195,3 +1195,14 @@ button,a,label,input,textarea,select{-webkit-tap-highlight-color:transparent}but
 .call-device-settings select:focus{border-color:#ffffff70}
 .call-device-settings p{margin:0;color:#aeb4bf;font-size:11px;line-height:1.5}
 @media(max-width:760px){.call-device-settings{bottom:160px;width:calc(100% - 24px);padding:16px}.call-controls{gap:7px}.call-device-settings-button{order:-1}}
+
+
+/* Telegram-style call events inside direct chats */
+.chat-call-event{align-self:center;display:flex;align-items:center;gap:11px;width:min(340px,92%);min-height:58px;padding:10px 13px;margin:5px 0;border:1px solid rgba(255,255,255,.09);border-radius:17px;background:rgba(26,39,51,.92);color:#edf3f8;box-shadow:0 5px 18px rgba(0,0,0,.12);backdrop-filter:blur(12px);box-sizing:border-box}
+.chat-call-icon{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border-radius:50%;background:rgba(66,166,117,.16);color:#66d49a;font-size:17px}
+.chat-call-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.chat-call-copy b{font-size:13px;font-weight:700;line-height:1.2}
+.chat-call-copy small{font-size:11px;color:#aab8c5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-call-event>time{font-size:10px;color:#9eacb9;align-self:flex-end;white-space:nowrap}
+.chat-call-event.is-missed .chat-call-icon{background:rgba(225,75,87,.16);color:#ff7782}
+.chat-call-event.is-missed .chat-call-copy b{color:#ff929a}
