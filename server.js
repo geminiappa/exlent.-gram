@@ -18,7 +18,7 @@ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,ssl:{rejectUna
 const secret=process.env.JWT_SECRET;
 if(!process.env.DATABASE_URL||!secret) throw Error("DATABASE_URL and JWT_SECRET required");
 app.use(cors());
-app.use(express.json({limit:"4mb"}));
+app.use(express.json({limit:"30mb"}));
 const mediaUpload=multer({storage:multer.memoryStorage(),limits:{fileSize:25*1024*1024}});
 
 const auth=(req,res,next)=>{
@@ -285,7 +285,7 @@ app.post("/api/channels/:id/posts",auth,async(req,res)=>{
  const body=String(req.body.body||"").trim();
  const media= req.body.mediaData==null?null:String(req.body.mediaData);
  if((!body&&!media)||body.length>10000)return res.status(400).json({error:"Добавь текст или медиа (до 10000 символов)"});
- if(media&&(!/^data:(image\/(png|jpeg|webp|gif)|video\/[a-z0-9.+-]+|audio\/[a-z0-9.+-]+);base64,/i.test(media)||media.length>(/^data:image\//i.test(media)?2800000:28000000)))return res.status(413).json({error:"Фото до 2 МБ, видео и аудио до 20 МБ"});
+ if(media&&(!/^data:[a-z0-9.+-]+\/[a-z0-9.+-]+;base64,/i.test(media)||media.length>(/^data:image\//i.test(media)?2800000:28000000)))return res.status(413).json({error:"Фото до 2 МБ, остальные файлы до 20 МБ"});
  const replyToId=req.body.replyToId?Number(req.body.replyToId):null;
  if(replyToId!==null&&(!Number.isSafeInteger(replyToId)||replyToId<1))return res.status(400).json({error:"Некорректный ответ на публикацию"});
  try{
