@@ -579,3 +579,33 @@ input:focus,textarea:focus,select:focus{box-shadow:0 0 0 3px color-mix(in srgb,v
 
 .channel-avatar-change{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font-size:11px;cursor:pointer}.channel-avatar-change input{display:none}
 .channel-subscriber-list{padding:12px 2px 4px;border-bottom:1px solid var(--line)}.channel-subscriber-list>b{display:block;font-size:12px;margin-bottom:10px}.channel-subscriber-list>div{display:flex;gap:10px;overflow:auto;padding-bottom:8px}.channel-subscriber-list button{display:grid;justify-items:center;gap:4px;min-width:52px;background:transparent;color:var(--text)}.channel-subscriber-list .avatar{width:40px;height:40px}.channel-subscriber-list small{max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px;color:var(--muted)}
+
+
+/* Channels live as first-class entries in the chat list */
+.channel-chat-row .channel-chat-avatar{position:relative;display:block;width:48px;height:48px;flex:0 0 48px}
+.channel-chat-avatar>.avatar{width:48px;height:48px}
+.channel-chat-avatar>i{position:absolute;right:-3px;bottom:-3px;width:18px;height:18px;border:2px solid var(--panel);border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#aa91ff,#5c9be8);color:#fff;font-size:10px;font-style:normal}
+.channel-chat-row .chat-info b{display:flex;align-items:center;gap:5px;min-width:0}
+.channel-row-label{display:inline-flex;align-items:center;flex:0 0 auto;padding:2px 5px;border-radius:5px;background:color-mix(in srgb,#8e79ed 17%,transparent);color:#a995f6;font-size:8px;font-weight:900;letter-spacing:.7px;vertical-align:middle}
+.channel-subscriber-count{font-size:9px;color:var(--muted);white-space:nowrap}
+.channel-conversation-head .profile-head{min-width:0;flex:1}
+.channel-conversation-head .head-info>span{font-size:11px;color:var(--muted)}
+.channel-chat-messages{align-content:start;gap:13px;padding:18px clamp(14px,3vw,34px) 28px;background:var(--chat-bg,var(--bg))}
+.channel-chat-post{width:min(100%,760px);margin:0 auto;padding:15px;border:1px solid var(--line);border-radius:17px;background:var(--panel);box-shadow:0 4px 18px #00000008;animation:channel-post-in .22s ease both}
+.channel-chat-post-top{display:flex;align-items:center;gap:10px}
+.channel-chat-post-top>span{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.channel-chat-post-top b{font-size:13px}
+.channel-chat-post-top small{font-size:10px;color:var(--muted)}
+.channel-chat-post-top>button{background:transparent;color:var(--muted);font-size:17px}
+.channel-chat-post>p{margin:13px 0 2px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.55}
+.channel-chat-post-image{display:block;width:100%;max-height:600px;object-fit:contain;margin-top:12px;border-radius:13px;background:var(--bg)}
+.channel-chat-empty{min-height:250px;display:grid;align-content:center;justify-items:center;gap:7px;color:var(--muted);text-align:center}
+.channel-chat-empty>span{font-size:32px;color:#a995f6}
+.channel-chat-empty>b{font-size:14px;color:var(--text)}
+.channel-chat-empty>small{max-width:250px;font-size:11px;line-height:1.5}
+.channel-chat-composer{width:min(100%,800px);margin:0 auto;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border:1px solid var(--line);border-radius:17px 17px 0 0;background:var(--panel)}
+.channel-chat-composer>textarea{display:block;width:100%;min-height:54px;max-height:140px;resize:vertical;padding:10px 4px;border:0;outline:0;background:transparent;color:var(--text);font:inherit}
+.channel-readonly-footer{padding:15px;text-align:center;border-top:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:11px}
+@keyframes channel-post-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:640px){.channel-chat-row .channel-chat-avatar,.channel-chat-avatar>.avatar{width:44px;height:44px}.channel-chat-row .channel-chat-avatar{flex-basis:44px}.channel-chat-post{padding:12px;border-radius:14px}.channel-chat-messages{padding:12px 10px 18px}.channel-chat-composer{padding:9px 12px calc(9px + env(safe-area-inset-bottom))}}
+@media(prefers-reduced-motion:reduce){.channel-chat-post{animation:none}}
