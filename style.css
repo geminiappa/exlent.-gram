@@ -942,3 +942,16 @@ input:focus,textarea:focus,select:focus{box-shadow:0 0 0 3px color-mix(in srgb,v
 .message .telegram-voice{max-width:100%}
 @media(max-width:600px){.telegram-voice{min-width:205px;width:min(270px,100%);gap:9px;padding:7px 9px 6px 7px}.telegram-voice-play{width:39px;height:39px;flex-basis:39px}.telegram-voice-wave{gap:1.5px}.telegram-voice-kind{font-size:9px}}
 @media(prefers-reduced-motion:reduce){.telegram-voice-play,.telegram-voice-wave i{transition:none!important}}
+
+/* Smoother, audio-reactive Telegram waveform */
+.telegram-voice{border:1px solid color-mix(in srgb,var(--line) 65%,transparent);background:linear-gradient(145deg,color-mix(in srgb,var(--panel2) 92%,transparent),color-mix(in srgb,var(--panel) 82%,transparent));box-shadow:0 3px 12px #0000000a;transition:transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s,border-color .28s,background .28s}
+.telegram-voice:hover{transform:translateY(-1px);box-shadow:0 7px 20px #00000012;border-color:color-mix(in srgb,var(--voice-progress) 25%,var(--line))}
+.telegram-voice-play{transition:transform .32s cubic-bezier(.2,.9,.25,1.25),box-shadow .3s,background .25s}
+.telegram-voice.is-playing .telegram-voice-play{box-shadow:0 0 0 5px color-mix(in srgb,var(--voice-progress) 12%,transparent),0 3px 12px #0002}
+.telegram-voice-wave{height:35px;align-items:center;gap:2px;touch-action:pan-y}
+.telegram-voice-wave i{height:var(--bar-height);min-height:4px;opacity:.9;transform:scaleY(.94);transform-origin:center;transition:height .55s cubic-bezier(.2,.7,.2,1),background-color .32s ease,opacity .32s ease,transform .32s ease;animation:voiceBarSettle .7s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--bar-index)*8ms)}
+.telegram-voice-wave:hover i{opacity:1;transform:scaleY(1.08)}
+.telegram-voice.is-playing .telegram-voice-wave i{opacity:1}
+.telegram-voice-meta{transition:color .25s}
+@keyframes voiceBarSettle{from{opacity:.2;transform:scaleY(.35)}to{opacity:.9;transform:scaleY(.94)}}
+@media(prefers-reduced-motion:reduce){.telegram-voice,.telegram-voice-play,.telegram-voice-wave i{animation:none!important;transition:none!important}}
