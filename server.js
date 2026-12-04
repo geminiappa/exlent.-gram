@@ -79,6 +79,14 @@ await pool.query(`CREATE TABLE IF NOT EXISTS channel_posts (
  media_data text,
  created_at timestamptz NOT NULL DEFAULT now()
 )`);
+await pool.query("ALTER TABLE channel_posts ADD COLUMN IF NOT EXISTS reply_to_id bigint");
+await pool.query(`CREATE TABLE IF NOT EXISTS channel_post_reactions (
+ post_id bigint NOT NULL REFERENCES channel_posts(id) ON DELETE CASCADE,
+ user_id text NOT NULL,
+ emoji text NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(post_id,user_id,emoji)
+)`);
 await pool.query(`CREATE TABLE IF NOT EXISTS channel_subscriptions (
  channel_id text NOT NULL,
  user_id text NOT NULL,
@@ -186,7 +194,13 @@ app.get("/api/channels/:id",auth,async(req,res)=>{
    FROM public_entities e WHERE e.id::text=$1::text AND e.entity_type='channel'`,[req.params.id,req.user.id]);
   if(!c.rowCount)return res.status(404).json({error:"Канал не найден"});
   if(!c.rows[0].is_public&&!c.rows[0].is_owner&&!c.rows[0].subscribed&&!c.rows[0].is_admin)return res.status(404).json({error:"Это приватный канал"});
-  const posts=await pool.query("SELECT p.id,p.body,p.media_data,p.created_at,u.username,u.display_name,u.avatar_url FROM channel_posts p JOIN users u ON u.id::text=p.author_id WHERE p.channel_id=$1 ORDER BY p.created_at DESC LIMIT 100",[req.params.id]);
+  const posts=await pool.query(`SELECT p.id,p.body,p.media_data,p.created_at,p.reply_to_id,u.username,u.display_name,u.avatar_url,
+   CASE WHEN parent.id IS NULL THEN NULL ELSE json_build_object('id',parent.id,'body',parent.body,'author_id',parent.author_id) END AS reply_to,
+   COALESCE((SELECT json_agg(json_build_object('emoji',x.emoji,'count',x.cnt,'mine',x.mine)) FROM
+    (SELECT emoji,count(*)::int AS cnt,bool_or(user_id=$2::text) AS mine FROM channel_post_reactions WHERE post_id=p.id GROUP BY emoji) x),'[]'::json) AS reactions
+   FROM channel_posts p JOIN users u ON u.id::text=p.author_id
+   LEFT JOIN channel_posts parent ON parent.id=p.reply_to_id AND parent.channel_id=p.channel_id
+   WHERE p.channel_id=$1 ORDER BY p.created_at DESC LIMIT 100`,[req.params.id,req.user.id]);
   const subscribers=await pool.query("SELECT u.id::text AS id,u.username,u.display_name,u.avatar_url,u.is_verified,u.verification_badge FROM channel_subscriptions s JOIN users u ON u.id::text=s.user_id WHERE s.channel_id=$1 ORDER BY s.created_at DESC LIMIT 50",[req.params.id]);
   const admins=await pool.query("SELECT u.id::text AS id,u.username,u.display_name,u.avatar_url,a.permissions,a.created_at FROM channel_admins a JOIN users u ON u.id::text=a.user_id WHERE a.channel_id=$1 ORDER BY a.created_at",[req.params.id]);
   res.json({...c.rows[0],posts:posts.rows,subscribers:subscribers.rows,admins:admins.rows});
@@ -228,10 +242,33 @@ app.post("/api/channels/:id/posts",auth,async(req,res)=>{
    COALESCE((SELECT (a.permissions->>'post_messages')::boolean FROM channel_admins a WHERE a.channel_id=e.id::text AND a.user_id=$2::text),false) AS can_post
    FROM public_entities e WHERE e.id::text=$1::text AND e.entity_type='channel'`,[req.params.id,req.user.id]);
   if(!c.rowCount||(!c.rows[0].is_owner&&!c.rows[0].can_post))return res.status(403).json({error:"Недостаточно прав для публикации"});
-  const p=await pool.query("INSERT INTO channel_posts(channel_id,author_id,body,media_data) VALUES($1,$2,$3,$4) RETURNING id,body,media_data,created_at",[req.params.id,req.user.id,body,media]);
+  const replyToId=req.body.replyToId?Number(req.body.replyToId):null;
+  if(replyToId!==null&&(!Number.isSafeInteger(replyToId)||replyToId<1))return res.status(400).json({error:"Некорректный ответ на публикацию"});
+  let replyTo=null;
+  if(replyToId!==null){const parent=await pool.query("SELECT id,body,author_id FROM channel_posts WHERE id=$1 AND channel_id=$2",[replyToId,req.params.id]);if(!parent.rowCount)return res.status(400).json({error:"Публикация для ответа не найдена"});replyTo=parent.rows[0]}
+  const p=await pool.query("INSERT INTO channel_posts(channel_id,author_id,body,media_data,reply_to_id) VALUES($1,$2,$3,$4,$5) RETURNING id,body,media_data,created_at,reply_to_id",[req.params.id,req.user.id,body,media,replyToId]);
   const u=await pool.query("SELECT username,display_name,avatar_url FROM users WHERE id=$1",[req.user.id]);
-  res.status(201).json({...p.rows[0],...u.rows[0]});
+  res.status(201).json({...p.rows[0],...u.rows[0],reply_to:replyTo,reactions:[]});
  }catch(e){console.error(e);res.status(500).json({error:"Не удалось опубликовать запись"})}
+});
+app.post("/api/channels/:id/posts/:postId/reactions",auth,async(req,res)=>{
+ const emoji=String(req.body.emoji||"").trim();
+ if(!["👍","❤️","🔥","😂","😮","😢","👏","🎉"].includes(emoji))return res.status(400).json({error:"Недопустимая реакция"});
+ try{
+  const access=await pool.query(`SELECT e.reactions_enabled,e.is_public,(e.created_by::text=$2::text) AS is_owner,
+   EXISTS(SELECT 1 FROM channel_subscriptions s WHERE s.channel_id=e.id::text AND s.user_id=$2::text) AS subscribed,
+   EXISTS(SELECT 1 FROM channel_admins a WHERE a.channel_id=e.id::text AND a.user_id=$2::text) AS is_admin
+   FROM public_entities e WHERE e.id::text=$1::text AND e.entity_type='channel'`,[req.params.id,req.user.id]);
+  if(!access.rowCount||(!access.rows[0].is_public&&!access.rows[0].is_owner&&!access.rows[0].subscribed&&!access.rows[0].is_admin))return res.status(404).json({error:"Канал не найден"});
+  if(!access.rows[0].reactions_enabled)return res.status(403).json({error:"Реакции отключены владельцем канала"});
+  const post=await pool.query("SELECT id FROM channel_posts WHERE id=$1 AND channel_id=$2",[req.params.postId,req.params.id]);
+  if(!post.rowCount)return res.status(404).json({error:"Публикация не найдена"});
+  const prior=await pool.query("SELECT 1 FROM channel_post_reactions WHERE post_id=$1 AND user_id=$2::text AND emoji=$3",[req.params.postId,req.user.id,emoji]);
+  if(prior.rowCount)await pool.query("DELETE FROM channel_post_reactions WHERE post_id=$1 AND user_id=$2::text AND emoji=$3",[req.params.postId,req.user.id,emoji]);
+  else await pool.query("INSERT INTO channel_post_reactions(post_id,user_id,emoji) VALUES($1,$2::text,$3) ON CONFLICT DO NOTHING",[req.params.postId,req.user.id,emoji]);
+  const reactions=(await pool.query("SELECT emoji,count(*)::int AS count,bool_or(user_id=$2::text) AS mine FROM channel_post_reactions WHERE post_id=$1 GROUP BY emoji",[req.params.postId,req.user.id])).rows;
+  res.json({reactions});
+ }catch(e){console.error("channel post reaction",e);res.status(500).json({error:"Не удалось сохранить реакцию"})}
 });
 app.patch("/api/channels/:id/posts/:postId",auth,async(req,res)=>{
  const body=String(req.body.body||"").trim();
