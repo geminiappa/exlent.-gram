@@ -143,8 +143,8 @@ app.patch("/api/me/featured-channel",auth,async(req,res)=>{
  try{
   const channelId=req.body.channelId==null||req.body.channelId===""?null:String(req.body.channelId);
   if(channelId){
-   const allowed=await pool.query("SELECT e.id FROM public_entities e WHERE e.id::text=$1 AND e.entity_type=$3 AND e.is_public=true AND (e.created_by::text=$2::text OR EXISTS(SELECT 1 FROM channel_subscriptions s WHERE s.channel_id=e.id::text AND s.user_id=$2::text))",[channelId,req.user.id,"channel"]);
-   if(!allowed.rowCount)return res.status(400).json({error:"Можно выбрать только публичный канал, на который ты подписан или который создал"});
+   const allowed=await pool.query("SELECT e.id FROM public_entities e WHERE e.id::text=$1 AND e.entity_type=$3 AND e.is_public=true AND e.created_by::text=$2::text",[channelId,req.user.id,"channel"]);
+   if(!allowed.rowCount)return res.status(400).json({error:"В профиль можно добавить только публичный канал, который ты создал"});
   }
   await pool.query("UPDATE users SET featured_channel_id=$1 WHERE id=$2",[channelId,req.user.id]);
   const r=await pool.query("SELECT u.featured_channel_id,(SELECT json_build_object('id',e.id,'username',e.username,'title',e.title,'avatar_url',e.avatar_url,'is_verified',e.is_verified) FROM public_entities e WHERE e.id::text=u.featured_channel_id::text AND e.entity_type='channel' AND e.is_public=true) AS featured_channel FROM users u WHERE u.id=$1",[req.user.id]);
