@@ -691,3 +691,71 @@ input:focus,textarea:focus,select:focus{box-shadow:0 0 0 3px color-mix(in srgb,v
  .channel-settings-section{padding:13px 16px 18px}
  .channel-settings-footer{padding:11px 14px calc(11px + env(safe-area-inset-bottom))}
 }
+
+/* Exlent message UI: compact cards, animated action popovers and channel replies */
+.message-wrap{position:relative;isolation:isolate;transition:opacity .2s ease,transform .2s ease}
+.message{position:relative;overflow:visible!important}
+.message-action-anchor{position:absolute;right:5px;top:3px;z-index:30;display:flex;justify-content:flex-end}
+.message-more-button,.channel-post-more{width:29px;height:29px;border-radius:10px;background:rgba(9,20,30,.38);border:1px solid rgba(255,255,255,.09);color:#d7e6f2;font-size:19px;line-height:1;display:grid;place-items:center;opacity:0;transform:translateY(3px);transition:opacity .16s ease,transform .16s ease,background .16s ease}
+.message-wrap:hover .message-more-button,.message-wrap:focus-within .message-more-button,.message-more-button[aria-expanded="true"],.channel-chat-post:hover .channel-post-more,.channel-chat-post:focus-within .channel-post-more{opacity:1;transform:translateY(0)}
+.message-more-button:hover,.channel-post-more:hover{background:#36536b;color:#fff}
+.message-context-menu{position:absolute;top:34px;right:0;width:246px;z-index:40;padding:8px;border:1px solid rgba(165,197,220,.18);border-radius:16px;background:rgba(22,35,48,.98);box-shadow:0 18px 48px rgba(0,0,0,.42);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);transform-origin:top right;animation:message-menu-in .17s cubic-bezier(.2,.8,.2,1) both}
+@keyframes message-menu-in{from{opacity:0;transform:translateY(-6px) scale(.94)}to{opacity:1;transform:translateY(0) scale(1)}}
+.message-context-menu>button{width:100%;min-height:39px;padding:8px 10px;display:flex;align-items:center;gap:11px;border-radius:10px;background:transparent;color:#e5eff6;text-align:left;font-size:12px;font-weight:600;transition:background .14s ease,transform .14s ease}
+.message-context-menu>button:hover{background:#293f52;transform:translateX(2px)}
+.message-context-menu>button>span{width:20px;color:#93c9ed;font-size:17px;text-align:center}
+.message-context-menu>button.context-danger{color:#f08e99}
+.message-context-menu>button.context-danger>span{color:#f08e99}
+.context-reactions{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;padding:4px 2px 9px;margin-bottom:5px;border-bottom:1px solid rgba(173,204,227,.13)}
+.context-reactions button{height:28px;min-width:0;border-radius:8px;background:transparent;font-size:17px;transition:background .14s ease,transform .14s ease}
+.context-reactions button:hover{background:#314c62;transform:translateY(-2px) scale(1.12)}
+.message-wrap .reaction-list{position:relative;z-index:1}
+.channel-chat-messages{display:flex;flex-direction:column;align-items:center;gap:14px;padding:21px clamp(12px,3vw,35px) 28px!important}
+.channel-chat-post{position:relative;isolation:isolate;width:min(100%,760px);padding:17px 18px 13px;border:1px solid rgba(154,190,216,.13);border-radius:20px;background:linear-gradient(145deg,rgba(34,51,66,.98),rgba(25,39,52,.98));box-shadow:0 8px 25px rgba(0,0,0,.14);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.channel-chat-post:hover{border-color:rgba(112,174,215,.28);box-shadow:0 12px 30px rgba(0,0,0,.2)}
+.channel-chat-post-top{display:flex;align-items:center;gap:11px;padding-right:32px}
+.channel-chat-post-top>.avatar{width:39px;height:39px;flex:0 0 39px;border-radius:14px}
+.channel-chat-post-top>span{gap:4px}
+.channel-chat-post-top b{font-size:13px;letter-spacing:.05px}
+.channel-chat-post-top small{font-size:10px;color:#91a9bb}
+.channel-post-action-anchor{position:absolute;top:13px;right:13px;z-index:35}
+.channel-post-more{opacity:1;transform:none;background:#1a2c3a;color:#9eb8ca}
+.channel-context-menu{top:34px;right:0}
+.channel-chat-post>p{font-size:14px;line-height:1.6;color:#e4edf4;margin:14px 0 5px;overflow-wrap:anywhere}
+.channel-chat-post-image{max-height:560px;border-radius:15px;margin-top:12px;cursor:zoom-in;background:#101b25}
+.channel-post-reply-quote{display:flex;flex-direction:column;gap:4px;margin:13px 0 5px;padding:9px 12px;border-left:3px solid #6db5e5;border-radius:0 10px 10px 0;background:rgba(83,152,198,.1);min-width:0}
+.channel-post-reply-quote b{font-size:10px;color:#8ac8f2}
+.channel-post-reply-quote span{font-size:11px;color:#c2d4e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.channel-post-edit{display:grid;gap:9px;margin-top:12px}
+.channel-post-edit textarea{width:100%;min-height:90px;resize:vertical;border:1px solid #3a566b;border-radius:12px;padding:11px;background:#132330;color:#f0f6fa;font:inherit;font-size:13px;outline:none}
+.channel-post-edit>div{display:flex;justify-content:flex-end;gap:8px}
+.channel-post-edit button{padding:8px 13px;border-radius:10px;background:#2d4558;color:#d9e8f3;font-size:11px;font-weight:700}
+.channel-post-edit button:last-child{background:#398bc3;color:#fff}
+.channel-chat-post .reaction-list{justify-content:flex-start!important;margin:12px 0 0!important;padding-top:10px;border-top:1px solid rgba(165,197,220,.1)}
+.channel-chat-post .reaction{background:#203c50!important}
+.channel-replying-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 9px;padding:8px 11px;border-left:3px solid #70b8e8;border-radius:10px;background:#1c3446}
+.channel-replying-bar>span{display:grid;gap:3px;min-width:0}
+.channel-replying-bar b{font-size:11px;color:#a5d7f8}
+.channel-replying-bar small{font-size:11px;color:#b9cbd8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.channel-replying-bar>button{width:28px;height:28px;border-radius:50%;background:#2a455b;color:#d9eaf7;font-size:19px}
+.channel-chat-composer{border:1px solid rgba(149,190,218,.15);border-radius:18px 18px 0 0;box-shadow:0 -7px 28px rgba(0,0,0,.1)}
+.channel-chat-composer>textarea{min-height:58px}
+.channel-chat-empty{width:min(100%,760px);padding:42px 20px;border:1px dashed rgba(142,184,213,.2);border-radius:20px;background:rgba(24,40,54,.5)}
+/* The publication stream lives in the channel chat, not at the bottom of its profile. */
+@media(max-width:760px){
+ .message-more-button{opacity:.78;transform:none}
+ .message-context-menu{width:min(246px,calc(100vw - 44px))}
+ .channel-chat-messages{padding:13px 10px 18px!important;gap:11px}
+ .channel-chat-post{padding:13px 13px 11px;border-radius:17px}
+ .channel-chat-post-top{gap:9px}
+ .channel-chat-post-image{max-height:60vh}
+ .channel-post-action-anchor{top:10px;right:10px}
+ .channel-chat-composer{border-radius:16px 16px 0 0}
+}
+@media(hover:none){
+ .message-more-button{opacity:.78;transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+ .message-context-menu{animation:none}
+ .message-more-button,.context-reactions button,.message-context-menu>button,.channel-chat-post{transition:none}
+}
