@@ -168,7 +168,7 @@ app.get("/api/channels/:id",auth,async(req,res)=>{
    (e.created_by=$2) AS is_owner
    FROM public_entities e WHERE e.id=$1 AND e.entity_type='channel'`,[req.params.id,req.user.id]);
   if(!c.rowCount)return res.status(404).json({error:"Канал не найден"});
-  const posts=await pool.query("SELECT p.id,p.body,p.media_data,p.created_at,u.username,u.display_name,u.avatar_url FROM channel_posts p JOIN users u ON u.id=p.author_id WHERE p.channel_id=$1 ORDER BY p.created_at DESC LIMIT 100",[req.params.id]);
+  const posts=await pool.query("SELECT p.id,p.body,p.media_data,p.created_at,u.username,u.display_name,u.avatar_url FROM channel_posts p JOIN users u ON u.id::text=p.author_id WHERE p.channel_id=$1 ORDER BY p.created_at DESC LIMIT 100",[req.params.id]);
   const subscribers=await pool.query("SELECT u.id,u.username,u.display_name,u.avatar_url,u.is_verified,u.verification_badge FROM channel_subscriptions s JOIN users u ON u.id::text=s.user_id WHERE s.channel_id=$1 ORDER BY s.created_at DESC LIMIT 50",[req.params.id]);
   res.json({...c.rows[0],posts:posts.rows,subscribers:subscribers.rows});
  }catch(e){console.error("channel detail",e);res.status(500).json({error:"Не удалось загрузить канал"})}
