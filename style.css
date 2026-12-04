@@ -1206,3 +1206,20 @@ button,a,label,input,textarea,select{-webkit-tap-highlight-color:transparent}but
 .chat-call-event>time{font-size:10px;color:#9eacb9;align-self:flex-end;white-space:nowrap}
 .chat-call-event.is-missed .chat-call-icon{background:rgba(225,75,87,.16);color:#ff7782}
 .chat-call-event.is-missed .chat-call-copy b{color:#ff929a}
+
+
+/* Refined Telegram-like call message bubbles */
+.chat-call-event{align-self:center;display:flex;align-items:center;gap:10px;width:min(310px,86%);min-height:58px;padding:9px 12px;margin:4px 0;border:1px solid rgba(255,255,255,.075);border-radius:16px;background:#202f3d;color:#f3f7fb;box-shadow:0 2px 4px rgba(0,0,0,.12);backdrop-filter:none;box-sizing:border-box;transition:background .16s,transform .16s}
+.chat-call-event.is-outgoing{align-self:flex-end;margin-right:clamp(14px,3.2vw,48px);background:#287fb5;border-color:rgba(255,255,255,.08)}
+.chat-call-event.is-incoming{align-self:flex-start;margin-left:clamp(14px,3.2vw,48px)}
+.chat-call-icon{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.1);font-size:17px}
+.chat-call-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.chat-call-copy b{font-size:13px;font-weight:700;line-height:1.2;color:inherit}
+.chat-call-copy small{font-size:10.5px;color:rgba(240,247,253,.76);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-call-copy .chat-call-duration{font-weight:650;color:rgba(255,255,255,.94)}
+.chat-call-event>time{font-size:10px;color:rgba(240,247,253,.7);align-self:flex-end;white-space:nowrap;margin:0 0 1px}
+.chat-call-event.is-missed{background:#30252b;border-color:rgba(255,105,120,.18)}
+.chat-call-event.is-missed .chat-call-icon{background:rgba(225,75,87,.16)}
+.chat-call-event.is-missed .chat-call-copy b{color:#ff929a}
+.chat-call-event.is-outgoing.is-missed{background:#473039}
+@media(max-width:760px){.chat-call-event{width:min(300px,90%);margin-top:3px;margin-bottom:3px}.chat-call-event.is-outgoing{margin-right:10px}.chat-call-event.is-incoming{margin-left:10px}}
