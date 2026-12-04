@@ -29,12 +29,32 @@ const mediaAuth=(req,res,next)=>{try{req.user=jwt.verify(req.query.token||(req.h
 const panelAuth=(req,res,next)=>{const expected=process.env.PANEL_ADMIN_KEY||"";const supplied=String(req.headers["x-panel-key"]||"");if(!expected)return res.status(503).json({error:"Панель не настроена: добавьте PANEL_ADMIN_KEY в переменные Render"});const a=Buffer.from(expected),b=Buffer.from(supplied);if(a.length!==b.length||!timingSafeEqual(a,b))return res.status(401).json({error:"Неверный ключ доступа"});next()};
 const makeToken=u=>jwt.sign({id:u.id,username:u.username,displayName:u.display_name},secret,{expiresIn:"30d"});
 const safeUser="id,username,display_name,avatar_url,bio,is_verified,verification_company,verification_badge,is_premium,premium_until,profile_icon,featured_channel_id";
+app.get("/api/users/:id/shared-entities",auth,async(req,res)=>{
+ try{
+  const groups=await pool.query(`SELECT c.id,c.title,c.created_at,
+   (SELECT count(*)::int FROM conversation_members cm2 WHERE cm2.conversation_id=c.id) AS member_count,
+   NULL::text AS avatar_url
+   FROM conversations c
+   JOIN conversation_members own ON own.conversation_id=c.id AND own.user_id=$1
+   JOIN conversation_members peer ON peer.conversation_id=c.id AND peer.user_id=$2
+   WHERE c.is_group=true ORDER BY c.created_at DESC LIMIT 30`,[req.user.id,req.params.id]);
+  const channels=await pool.query(`SELECT e.id,e.username,e.title,e.avatar_url,
+   (SELECT count(*)::int FROM channel_subscriptions s2 WHERE s2.channel_id=e.id::text) AS subscriber_count
+   FROM public_entities e
+   WHERE e.entity_type='channel'
+   AND (EXISTS(SELECT 1 FROM channel_subscriptions a WHERE a.channel_id=e.id::text AND a.user_id=$1::text) OR e.created_by::text=$1::text)
+   AND (EXISTS(SELECT 1 FROM channel_subscriptions b WHERE b.channel_id=e.id::text AND b.user_id=$2::text) OR e.created_by::text=$2::text)
+   ORDER BY e.title LIMIT 30`,[req.user.id,req.params.id]);
+  res.json({groups:groups.rows,channels:channels.rows});
+ }catch(e){console.error("shared entities",e);res.status(500).json({error:"Не удалось загрузить общие сообщества"})}
+});
 const chatSql=`
 SELECT c.id,c.title,c.is_group,c.created_at,
  (SELECT json_build_object('id',u.id,'username',u.username,'display_name',u.display_name,'avatar_url',u.avatar_url,'bio',u.bio,'is_verified',u.is_verified,'verification_company',u.verification_company,'verification_badge',u.verification_badge,'profile_icon',u.profile_icon)
   FROM conversation_members other JOIN users u ON u.id=other.user_id
   WHERE other.conversation_id=c.id AND other.user_id<>$1 LIMIT 1) peer,
- (SELECT body FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) last_message,
+ (SELECT CASE WHEN cmx.mime_type LIKE 'audio/%' THEN '🎙 Голосовое сообщение' WHEN cmx.mime_type LIKE 'image/%' THEN '▧ Фото' WHEN cmx.mime_type LIKE 'video/%' THEN '▹ Видео' ELSE m.body END FROM messages m LEFT JOIN chat_media cmx ON cmx.id=m.media_id WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) last_message,
+ (SELECT cmx.mime_type FROM messages m LEFT JOIN chat_media cmx ON cmx.id=m.media_id WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) last_message_type,
  (SELECT created_at FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) last_at,
  (SELECT count(*)::int FROM messages m WHERE m.conversation_id=c.id AND m.sender_id<>$1 AND m.created_at>cm.last_read_at) unread_count
 FROM conversations c JOIN conversation_members cm ON cm.conversation_id=c.id
