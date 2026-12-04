@@ -759,3 +759,37 @@ input:focus,textarea:focus,select:focus{box-shadow:0 0 0 3px color-mix(in srgb,v
  .message-context-menu{animation:none}
  .message-more-button,.context-reactions button,.message-context-menu>button,.channel-chat-post{transition:none}
 }
+
+
+/* Telegram-like channel bubbles: author and timestamp live in the message footer. */
+.channel-chat-post{
+ position:relative;
+ width:min(100%,680px);
+ margin:0 auto 0 0;
+ padding:14px 15px 9px;
+ border:1px solid rgba(154,190,216,.12);
+ border-radius:17px 17px 17px 5px;
+ background:linear-gradient(145deg,rgba(34,49,63,.98),rgba(25,38,50,.98));
+ box-shadow:0 3px 14px rgba(0,0,0,.12);
+}
+.channel-chat-post>p{margin:3px 0 2px;font-size:14px;line-height:1.55;color:#e7eef4;white-space:pre-wrap}
+.channel-chat-post-image{margin-top:7px;border-radius:12px}
+.channel-post-action-anchor{top:8px;right:8px}
+.channel-post-more{width:29px;height:29px;border-radius:50%;background:rgba(12,25,36,.48);color:#b5c8d8}
+.channel-chat-post>p,.channel-post-reply-quote,.channel-chat-post-image,.channel-post-edit{max-width:100%}
+.channel-post-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;margin-top:9px;padding-top:7px;border-top:1px solid rgba(180,207,226,.08)}
+.channel-post-author{display:flex;align-items:center;gap:6px;min-width:0;max-width:70%;color:#a9c3d7}
+.channel-post-author>.avatar{width:19px;height:19px;flex:0 0 19px;border-radius:50%;font-size:9px}
+.channel-post-author>b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;font-weight:700;color:#b9d3e6}
+.channel-post-author>em{flex:0 0 auto;padding:2px 5px;border-radius:5px;background:rgba(89,151,197,.13);color:#8bbce0;font-size:8px;font-style:normal;font-weight:700}
+.channel-post-meta-right{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex:0 0 auto;color:#829cad;font-size:10px;white-space:nowrap}
+.channel-post-meta-right time{font-variant-numeric:tabular-nums}
+.channel-post-edited{color:#7fabc9;font-size:9px}
+.channel-chat-post .reaction-list{margin-top:9px!important;padding-top:7px}
+@media(max-width:760px){
+ .channel-chat-post{width:100%;padding:12px 12px 8px;border-radius:15px 15px 15px 5px}
+ .channel-post-meta{margin-top:8px}
+ .channel-post-author{max-width:66%}
+ .channel-post-author>b{font-size:10px}
+ .channel-post-meta-right{font-size:10px}
+}
