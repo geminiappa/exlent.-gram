@@ -1223,3 +1223,59 @@ button,a,label,input,textarea,select{-webkit-tap-highlight-color:transparent}but
 .chat-call-event.is-missed .chat-call-copy b{color:#ff929a}
 .chat-call-event.is-outgoing.is-missed{background:#473039}
 @media(max-width:760px){.chat-call-event{width:min(300px,90%);margin-top:3px;margin-bottom:3px}.chat-call-event.is-outgoing{margin-right:10px}.chat-call-event.is-incoming{margin-left:10px}}
+
+
+/* iPhone-native Exlent layout */
+:root{--ios-safe-top:env(safe-area-inset-top,0px);--ios-safe-bottom:env(safe-area-inset-bottom,0px);-webkit-tap-highlight-color:transparent}
+html{height:100%;height:100dvh;overscroll-behavior:none}
+body,#root{height:100%;height:100dvh;min-height:100dvh;overscroll-behavior:none}
+button,[role=button],.chat-row,.message{touch-action:manipulation}
+button{ -webkit-appearance:none;appearance:none}
+input,textarea,select{font-size:16px!important}
+@media(max-width:760px){
+ .app-shell{height:100dvh;min-height:100dvh;width:100vw;max-width:100vw;overflow:hidden;position:fixed;inset:0;display:flex;flex-direction:column;padding-top:var(--ios-safe-top);padding-bottom:var(--ios-safe-bottom)}
+ .sidebar{height:100%;min-height:0;display:flex;flex-direction:column;padding-bottom:0;overflow:hidden}
+ .side-head{height:56px;min-height:56px;flex:0 0 56px;padding-left:max(13px,env(safe-area-inset-left));padding-right:max(13px,env(safe-area-inset-right))}
+ .search{flex:0 0 43px;margin:8px 12px 6px}
+ .stories{flex:0 0 68px;min-height:68px;overflow-x:auto;overflow-y:hidden}
+ .folder-tabs{flex:0 0 auto;min-height:40px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+ .folder-tabs button{flex:0 0 auto;min-height:36px}
+ .chat-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:8px}
+ .mobile-nav{position:relative;z-index:7;flex:0 0 calc(62px + var(--ios-safe-bottom));height:calc(62px + var(--ios-safe-bottom));min-height:calc(62px + var(--ios-safe-bottom));padding:7px max(12px,env(safe-area-inset-right)) calc(7px + var(--ios-safe-bottom)) max(12px,env(safe-area-inset-left));background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
+ .conversation{inset:0;z-index:20;width:100vw;height:100dvh;min-height:100dvh;padding-top:var(--ios-safe-top);padding-bottom:var(--ios-safe-bottom);padding-left:var(--ios-safe-left,0px);padding-right:var(--ios-safe-right,0px);display:flex;flex-direction:column;overflow:hidden}
+ .conversation-head{height:calc(58px + var(--ios-safe-top));min-height:calc(58px + var(--ios-safe-top));flex:0 0 calc(58px + var(--ios-safe-top));padding:var(--ios-safe-top) 12px 0;box-sizing:border-box;background:color-mix(in srgb,var(--panel) 94%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+ .messages,.favorites-messages,.channel-chat-messages{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:12px}
+ .composer,.favorites-composer,.channel-chat-composer,.channel-composer-row{flex:0 0 auto;margin-bottom:calc(7px + var(--ios-safe-bottom));}
+ .drawer{padding-top:calc(16px + var(--ios-safe-top));padding-bottom:calc(16px + var(--ios-safe-bottom))}
+ .modal-backdrop,.media-modal-backdrop,.icon-picker-backdrop,.channel-settings-backdrop{padding-top:var(--ios-safe-top)}
+ .call-overlay{padding:0;min-height:100dvh;height:100dvh;width:100vw;overflow:hidden}
+ .call-stage{width:100vw;height:100dvh;max-height:100dvh;min-height:100dvh;border-radius:0;padding-top:var(--ios-safe-top);padding-bottom:var(--ios-safe-bottom);box-sizing:border-box}
+ .call-topline{top:calc(18px + var(--ios-safe-top));left:22px;right:22px;letter-spacing:.06em}
+ .call-controls{bottom:calc(26px + var(--ios-safe-bottom));padding:0 18px}
+ .call-device-settings{bottom:calc(160px + var(--ios-safe-bottom));max-height:55dvh;overflow:auto}
+ .profile-panel,.channel-settings-modal{padding-bottom:var(--ios-safe-bottom)}
+}
+@media(max-width:760px) and (display-mode:standalone){
+ .app-shell{padding-top:0}
+ .side-head{padding-top:0}
+}
+.call-overlay.is-incoming{background:radial-gradient(ellipse at 50% 28%,#263a35 0%,#101b1b 42%,#080b0e 100%)}
+.call-stage.is-incoming{background:radial-gradient(ellipse at 50% 34%,#1c3834 0%,#111d20 45%,#090d12 100%)}
+.call-overlay.is-incoming .call-peer-card{gap:17px}
+.call-overlay.is-incoming .call-peer-card .avatar{width:124px;height:124px;box-shadow:0 0 0 10px #36d69b12,0 0 0 22px #36d69b0b,0 0 65px #36d69b30;animation:exlent-call-pulse 1.8s ease-out infinite}
+.call-overlay.is-incoming .call-peer-card span{font-size:12px;letter-spacing:.22em;color:#8ce4c1;font-weight:800}
+.call-overlay.is-incoming .call-peer-card b{font-size:26px}
+.call-overlay.is-incoming .call-topline{color:#b8d5cc;font-weight:800}
+.call-controls.incoming-call-controls{display:grid;grid-template-columns:1fr 1fr;justify-items:center;gap:12px 28px;max-width:360px;margin:auto}
+.call-overlay.is-incoming .call-device-settings-button{display:none}
+.call-controls.incoming-call-controls button{width:78px;height:78px;min-height:78px;padding:0;border:0;border-radius:50%;font-size:0;display:grid;place-items:center;position:relative;box-shadow:0 10px 34px #0005}
+.call-controls.incoming-call-controls .call-accept{background:#25b978;border:1px solid #63e2aa}
+.call-controls.incoming-call-controls .call-hangup{background:#e34b58;border:1px solid #ff8790}
+.call-controls.incoming-call-controls .call-accept:before{content:"✓";font-size:32px;font-weight:500}
+.call-controls.incoming-call-controls .call-hangup:before{content:"✕";font-size:32px;font-weight:500}
+.call-controls.incoming-call-controls .call-accept:after,.call-controls.incoming-call-controls .call-hangup:after{position:absolute;top:88px;left:50%;transform:translateX(-50%);font-size:12px;white-space:nowrap;color:#fff;font-weight:700}
+.call-controls.incoming-call-controls .call-accept:after{content:"Принять"}
+.call-controls.incoming-call-controls .call-hangup:after{content:"Отклонить"}
+@keyframes exlent-call-pulse{0%{box-shadow:0 0 0 8px #36d69b12,0 0 0 18px #36d69b0b,0 0 42px #36d69b20}70%{box-shadow:0 0 0 18px #36d69b00,0 0 0 34px #36d69b00,0 0 62px #36d69b30}100%{box-shadow:0 0 0 8px #36d69b00,0 0 0 18px #36d69b00,0 0 42px #36d69b10}}
+@media(max-width:760px){.call-controls.incoming-call-controls{bottom:calc(112px + var(--ios-safe-bottom));gap:12px 42px}.call-overlay.is-incoming .call-peer-card .avatar{width:116px;height:116px}.call-overlay.is-incoming .call-peer-card b{font-size:25px}}
+@media(prefers-reduced-motion:reduce){.call-overlay.is-incoming .call-peer-card .avatar{animation:none}}
