@@ -32,6 +32,7 @@ Example `/etc/turnserver.conf` (replace the example host, public IP, and secret)
 ```ini
 listening-port=3478
 tls-listening-port=5349
+alt-tls-listening-port=443
 listening-ip=0.0.0.0
 relay-ip=YOUR_VPS_PUBLIC_IPV4
 external-ip=YOUR_VPS_PUBLIC_IPV4
@@ -57,7 +58,7 @@ Open these inbound firewall ports on the VPS and its provider firewall:
 
 - UDP 3478 (TURN/STUN)
 - TCP 3478 (TURN over TCP)
-- TCP 5349 (TURN over TLS)
+- TCP 5349 and TCP 443 (TURN over TLS; 443 is useful on restrictive networks)
 - UDP 49160–49200 (media relay range configured above)
 
 Use a DNS A record such as `turn.example.com` pointing to the VPS. Obtain a valid TLS certificate before enabling TURN/TLS. Restart and inspect coturn:
@@ -72,7 +73,7 @@ sudo journalctl -u coturn -f
 
 Set these on the existing Exlent web service:
 
-- `TURN_URLS`: comma-separated URLs, for example `turn:turn.example.com:3478?transport=udp,turn:turn.example.com:3478?transport=tcp,turns:turn.example.com:5349?transport=tcp`
+- `TURN_URLS`: comma-separated URLs, for example `turn:turn.example.com:3478?transport=udp,turn:turn.example.com:3478?transport=tcp,turns:turn.example.com:5349?transport=tcp,turns:turn.example.com:443?transport=tcp`
 - `TURN_SHARED_SECRET`: exactly the same value as coturn's `static-auth-secret`
 - `TURN_TTL_SECONDS`: optional; defaults to 3600
 
