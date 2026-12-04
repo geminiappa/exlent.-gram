@@ -182,7 +182,7 @@ app.get("/api/me/channels",auth,async(req,res)=>{
    (SELECT count(*)::int FROM channel_posts p WHERE p.channel_id=e.id::text) AS post_count,
    (SELECT COALESCE(NULLIF(p.body,''),CASE WHEN p.media_data IS NOT NULL THEN 'Фото' ELSE 'Публикация' END) FROM channel_posts p WHERE p.channel_id=e.id::text ORDER BY p.created_at DESC LIMIT 1) AS last_message,
    (SELECT p.created_at FROM channel_posts p WHERE p.channel_id=e.id::text ORDER BY p.created_at DESC LIMIT 1) AS last_at
-   FROM public_entities e WHERE e.entity_type='channel' AND (e.created_by=$1 OR EXISTS(SELECT 1 FROM channel_subscriptions s WHERE s.channel_id=e.id::text AND s.user_id=$1::text))
+   FROM public_entities e WHERE e.entity_type='channel' AND (e.created_by::text=$1::text OR EXISTS(SELECT 1 FROM channel_subscriptions s WHERE s.channel_id=e.id::text AND s.user_id=$1::text))
    ORDER BY COALESCE((SELECT max(p.created_at) FROM channel_posts p WHERE p.channel_id=e.id::text),e.created_at) DESC`,[req.user.id]);
   res.json(r.rows);
  }catch(e){console.error(e);res.status(500).json({error:"Не удалось загрузить каналы профиля"})}
