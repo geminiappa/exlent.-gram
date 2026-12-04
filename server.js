@@ -346,7 +346,7 @@ app.get("/api/users/search",auth,async(req,res)=>{
   const r=await pool.query(`SELECT * FROM (
    SELECT id,'user'::text AS entity_type,username,display_name AS title,bio AS description,avatar_url,is_verified,verification_company,verification_badge,is_premium,premium_until,profile_icon FROM users WHERE id<>$1 AND (username ILIKE $2 OR display_name ILIKE $2)
    UNION ALL
-   SELECT id,entity_type,username,title,description,avatar_url,is_verified,verification_company,verification_badge FROM public_entities WHERE username ILIKE $2 OR title ILIKE $2
+   SELECT id,entity_type,username,title,description,avatar_url,is_verified,verification_company,verification_badge FROM public_entities WHERE (username ILIKE $2 OR title ILIKE $2) AND (entity_type<>'channel' OR is_public=true OR created_by::text=$1::text OR EXISTS(SELECT 1 FROM channel_subscriptions s WHERE s.channel_id=public_entities.id::text AND s.user_id=$1::text))
   ) found ORDER BY CASE WHEN lower(username)=lower($3) THEN 0 WHEN lower(username) LIKE lower($4) THEN 1 ELSE 2 END,title LIMIT 25`,[req.user.id,pattern,q,q+"%"]);
   res.json(r.rows);
  }catch(e){console.error("entity search",e);res.status(500).json({error:"Не удалось выполнить поиск"})}
