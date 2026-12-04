@@ -5,11 +5,11 @@ import"./style.css";
 const groups=[[{i:"♙",t:"Мой профиль",a:"profile"},{i:"♧",t:"Создать группу",a:"group"},{i:"♢",t:"Создать канал",a:"channel"}],[{i:"♙",t:"Контакты",a:"contacts"},{i:"♧",t:"Звонки",a:"calls"},{i:"⚙",t:"Конфиденциальность",a:"settings"},{i:"☾",t:"Ночной режим",a:"theme"}]];
 const initial=s=>(s||"?").trim().slice(0,1).toUpperCase();
 const PROFILE_ICONS=[
- ["eclipse","Эclipse","Затмение","cosmos"],["nova","Нова","Космос"],["frost","Иней","cosmos"],["ember","Искра","cosmos"],["vortex","Вихрь","cosmos"],
- ["prism","Призма","cosmos"],["guardian","Страж","creatures"],["phantom","Фантом","creatures"],["wolfcrest","Волчий герб","creatures"],["griffincrest","Грифон","creatures"],
- ["phoenixcrest","Феникс","creatures"],["dragoncrest","Дракон","creatures"],["crown","Корона","royalty"],["royal","Регалия","royalty"],["shield","Щит","royalty"],
- ["sentinel","Сентинел","royalty"],["orbit","Орбита","technology"],["quantum","Квант","technology"],["cybercore","Киберядро","technology"],["starforge","Звёздная кузня","technology"],
- ["zephyr","Зефир","mythic"],["titan","Титан","mythic"],["oracle","Оракул","mythic"],["relic","Реликт","mythic"]
+ ["eclipse","","Затмение","cosmos"],["nova","","Нова","cosmos"],["frost","","Иней","cosmos"],["ember","","Искра","cosmos"],["vortex","","Вихрь","cosmos"],
+ ["prism","","Призма","cosmos"],["guardian","","Страж","creatures"],["phantom","","Фантом","creatures"],["wolfcrest","","Волчий герб","creatures"],["griffincrest","","Грифон","creatures"],
+ ["phoenixcrest","","Феникс","creatures"],["dragoncrest","","Дракон","creatures"],["crown","","Корона","royalty"],["royal","","Регалия","royalty"],["shield","","Щит","royalty"],
+ ["sentinel","","Сентинел","royalty"],["orbit","","Орбита","technology"],["quantum","","Квант","technology"],["cybercore","","Киберядро","technology"],["starforge","","Звёздная кузня","technology"],
+ ["zephyr","","Зефир","mythic"],["titan","","Титан","mythic"],["oracle","","Оракул","mythic"],["relic","","Реликт","mythic"]
 ];
 const ICON_PATHS={
  eclipse:"M24 5a19 19 0 1 0 19 19A15 15 0 1 1 24 5Z",
@@ -38,7 +38,7 @@ const ICON_PATHS={
  relic:"M12 6h24v36H12zM18 13h12M18 20h12M18 27h8m-8 7h12M8 11h4m24 0h4"
 };
 const OLD_ICON_ALIASES={invisible:"phantom",verified:"sentinel",verillia:"guardian",android_crown:"crown",vip_star:"nova",technomancer_card:"cybercore",team_icon:"shield",new_user:"zephyr",mail_online:"orbit",mail_offline:"eclipse",wolf:"wolfcrest",griffin:"griffincrest",phoenix:"phoenixcrest",unicorn:"prism",kraken:"vortex",minotaur:"titan",golem:"guardian",fairy:"zephyr",centaur:"sentinel",knight:"sentinel",archer:"zephyr",mage:"oracle",rogue:"phantom",paladin:"shield",necromancer:"eclipse",priestess:"prism",berserker:"ember",cyborg:"cybercore",ai_core:"quantum",astronaut:"orbit",starship_pilot:"nova",android:"cybercore",alien:"vortex",technomancer:"starforge",mecha:"titan",zeus:"nova",odin:"royal",anubis:"phantom",bastet:"prism",athena:"oracle",loki:"vortex",thor:"ember",ganesha:"guardian",king:"crown",queen:"royal",prince:"crown",princess:"prism",wizard:"oracle",warlock:"eclipse",sorceress:"zephyr",sorcerer:"starforge",premium_crown:"crown",royal_staff:"royal",magic_orb:"oracle",ancient_tome:"relic",treasure_chest:"relic",guild_crest:"shield",d20_die:"quantum",character_sheet:"relic"};
-function ProfileIcon({id}){if(!id)return null;const item=PROFILE_ICONS.find(x=>x[0]===id);const key=ICON_PATHS[id]?id:(OLD_ICON_ALIASES[id]||"prism");return <svg className={"profile-icon-mark icon-art icon-"+key} viewBox="0 0 48 48" role="img" aria-label={item?.[1]||id}><rect x="2" y="2" width="44" height="44" rx="14" fill="#171c2b" stroke="currentColor" strokeOpacity=".48"/><path d={ICON_PATHS[key]} fill="none" stroke="currentColor" strokeWidth="2.7" strokeLinecap="round" strokeLinejoin="round"/><circle cx="37" cy="11" r="2" fill="#fff0b8"/></svg>}
+function ProfileIcon({id}){if(!id)return null;const item=PROFILE_ICONS.find(x=>x[0]===id);const key=ICON_PATHS[id]?id:(OLD_ICON_ALIASES[id]||"prism");return <svg className={"profile-icon-mark icon-art icon-"+key} viewBox="0 0 48 48" role="img" aria-label={item?.[2]||id}><rect x="2" y="2" width="44" height="44" rx="14" fill="#171c2b" stroke="currentColor" strokeOpacity=".48"/><path d={ICON_PATHS[key]} fill="none" stroke="currentColor" strokeWidth="2.7" strokeLinecap="round" strokeLinejoin="round"/><circle cx="37" cy="11" r="2" fill="#fff0b8"/></svg>}
 function Avatar({url,name,className=""}){return <div className={"avatar "+className}>{url?<img src={url} alt=""/>:initial(name)}</div>}
 function Verified({yes,badge="official",company=""}){if(!yes)return null;const glyph={official:"✿",business:"◆",creator:"✦"};return <span className={"verified-mark "+badge} title={"Официально подтверждён: "+(company||"Exlent")} aria-label="Официально подтверждён">{glyph[badge]||"✿"}</span>}
 function App(){
