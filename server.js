@@ -80,6 +80,7 @@ await pool.query(`CREATE TABLE IF NOT EXISTS channel_posts (
  created_at timestamptz NOT NULL DEFAULT now()
 )`);
 await pool.query("ALTER TABLE channel_posts ADD COLUMN IF NOT EXISTS reply_to_id bigint");
+await pool.query("ALTER TABLE channel_posts ADD COLUMN IF NOT EXISTS edited_at timestamptz");
 await pool.query(`CREATE TABLE IF NOT EXISTS channel_post_reactions (
  post_id bigint NOT NULL REFERENCES channel_posts(id) ON DELETE CASCADE,
  user_id text NOT NULL,
@@ -194,7 +195,7 @@ app.get("/api/channels/:id",auth,async(req,res)=>{
    FROM public_entities e WHERE e.id::text=$1::text AND e.entity_type='channel'`,[req.params.id,req.user.id]);
   if(!c.rowCount)return res.status(404).json({error:"Канал не найден"});
   if(!c.rows[0].is_public&&!c.rows[0].is_owner&&!c.rows[0].subscribed&&!c.rows[0].is_admin)return res.status(404).json({error:"Это приватный канал"});
-  const posts=await pool.query(`SELECT p.id,p.author_id,p.body,p.media_data,p.created_at,p.reply_to_id,u.username,u.display_name,u.avatar_url,
+  const posts=await pool.query(`SELECT p.id,p.author_id,p.body,p.media_data,p.created_at,p.edited_at,p.reply_to_id,u.username,u.display_name,u.avatar_url,
    CASE WHEN parent.id IS NULL THEN NULL ELSE json_build_object('id',parent.id,'body',parent.body,'author_id',parent.author_id) END AS reply_to,
    COALESCE((SELECT json_agg(json_build_object('emoji',x.emoji,'count',x.cnt,'mine',x.mine)) FROM
     (SELECT emoji,count(*)::int AS cnt,bool_or(user_id=$2::text) AS mine FROM channel_post_reactions WHERE post_id=p.id GROUP BY emoji) x),'[]'::json) AS reactions
@@ -250,7 +251,7 @@ app.post("/api/channels/:id/posts",auth,async(req,res)=>{
 
   let replyTo=null;
   if(replyToId!==null){const parent=await pool.query("SELECT id,body,author_id FROM channel_posts WHERE id=$1 AND channel_id=$2",[replyToId,req.params.id]);if(!parent.rowCount)return res.status(400).json({error:"Публикация для ответа не найдена"});replyTo=parent.rows[0]}
-  const p=await pool.query("INSERT INTO channel_posts(channel_id,author_id,body,media_data,reply_to_id) VALUES($1,$2::text,$3,$4,$5) RETURNING id,author_id,body,media_data,created_at,reply_to_id",[req.params.id,req.user.id,body,media,replyToId]);
+  const p=await pool.query("INSERT INTO channel_posts(channel_id,author_id,body,media_data,reply_to_id) VALUES($1,$2::text,$3,$4,$5) RETURNING id,author_id,body,media_data,created_at,edited_at,reply_to_id",[req.params.id,req.user.id,body,media,replyToId]);
   const u=await pool.query("SELECT username,display_name,avatar_url FROM users WHERE id=$1",[req.user.id]);
   res.status(201).json({...p.rows[0],...u.rows[0],reply_to:replyTo,reactions:[]});
  }catch(e){console.error(e);res.status(500).json({error:"Не удалось опубликовать запись"})}
@@ -282,7 +283,7 @@ app.patch("/api/channels/:id/posts/:postId",auth,async(req,res)=>{
    COALESCE((SELECT (a.permissions->>'edit_messages')::boolean FROM channel_admins a WHERE a.channel_id=e.id::text AND a.user_id=$2::text),false) AS can_edit
    FROM public_entities e WHERE e.id::text=$1::text AND e.entity_type='channel'`,[req.params.id,req.user.id]);
   if(!access.rowCount||(!access.rows[0].is_owner&&!access.rows[0].can_edit))return res.status(403).json({error:"Недостаточно прав для изменения публикации"});
-  const updated=await pool.query("UPDATE channel_posts SET body=$1 WHERE id=$2 AND channel_id=$3 RETURNING id,body,media_data,created_at",[body,req.params.postId,req.params.id]);
+  const updated=await pool.query("UPDATE channel_posts SET body=$1,edited_at=now() WHERE id=$2 AND channel_id=$3 RETURNING id,body,media_data,created_at,edited_at",[body,req.params.postId,req.params.id]);
   if(!updated.rowCount)return res.status(404).json({error:"Публикация не найдена"});
   res.json(updated.rows[0]);
  }catch(e){console.error(e);res.status(500).json({error:"Не удалось изменить публикацию"})}
