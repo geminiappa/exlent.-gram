@@ -147,7 +147,7 @@ app.patch("/api/me/featured-channel",auth,async(req,res)=>{
    if(!allowed.rowCount)return res.status(400).json({error:"Можно выбрать только публичный канал, на который ты подписан или который создал"});
   }
   await pool.query("UPDATE users SET featured_channel_id=$1 WHERE id=$2",[channelId,req.user.id]);
-  const r=await pool.query("SELECT u.featured_channel_id,(SELECT json_build_object('id',e.id,'username',e.username,'title',e.title,'avatar_url',e.avatar_url,'is_verified',e.is_verified) FROM public_entities e WHERE e.id=u.featured_channel_id AND e.entity_type='channel' AND e.is_public=true) AS featured_channel FROM users u WHERE u.id=$1",[req.user.id]);
+  const r=await pool.query("SELECT u.featured_channel_id,(SELECT json_build_object('id',e.id,'username',e.username,'title',e.title,'avatar_url',e.avatar_url,'is_verified',e.is_verified) FROM public_entities e WHERE e.id::text=u.featured_channel_id::text AND e.entity_type='channel' AND e.is_public=true) AS featured_channel FROM users u WHERE u.id=$1",[req.user.id]);
   res.json(r.rows[0]||{featured_channel_id:null,featured_channel:null});
  }catch(e){console.error(e);res.status(500).json({error:"Не удалось обновить канал профиля"})}
 });
