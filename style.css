@@ -899,3 +899,20 @@ input:focus,textarea:focus,select:focus{box-shadow:0 0 0 3px color-mix(in srgb,v
 }
 @keyframes iconSheetIn{from{opacity:.6;transform:translateY(35px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.icon-picker-backdrop,.icon-picker-modal,.icon-picker-spark,.icon-collection-item,.icon-collection-item>span{animation:none!important;transition:none!important}}
+
+
+/* Original Exlent vector badge artwork — never rendered as system emoji. */
+.profile-icon-mark.icon-art{width:25px;height:25px;flex:0 0 auto;display:inline-block;vertical-align:middle;color:#bda0ff;filter:drop-shadow(0 2px 5px rgba(139,112,255,.28))}
+.profile-cover h2>.profile-icon-mark.icon-art{width:23px;height:23px;margin-left:3px;vertical-align:-5px}
+.profile-icon-setting .profile-icon-mark.icon-art{width:25px;height:25px;margin-right:7px;vertical-align:middle}
+.icon-preview-orbit>.profile-icon-mark.icon-art{width:39px;height:39px;filter:drop-shadow(0 3px 8px rgba(164,136,255,.38))}
+.icon-collection-item>.profile-icon-mark.icon-art{width:46px;height:46px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.2));transition:transform .22s,filter .22s}
+.icon-collection-item:hover>.profile-icon-mark.icon-art{transform:translateY(-2px) scale(1.08);filter:drop-shadow(0 7px 12px rgba(151,126,255,.3))}
+.icon-collection-item.selected>.profile-icon-mark.icon-art{filter:drop-shadow(0 0 9px rgba(176,145,255,.5))}
+.icon-eclipse,.icon-phantom,.icon-necromancer{color:#a9a8ff}
+.icon-nova,.icon-phoenixcrest,.icon-starforge,.icon-zeus{color:#ffc77d}
+.icon-frost,.icon-prism,.icon-guardian,.icon-shield,.icon-sentinel{color:#8edcff}
+.icon-ember,.icon-wolfcrest,.icon-dragoncrest,.icon-titan{color:#ff9c85}
+.icon-vortex,.icon-orbit,.icon-quantum,.icon-cybercore{color:#9cebd8}
+.icon-griffincrest,.icon-crown,.icon-royal,.icon-oracle,.icon-relic{color:#d3b5ff}
+@media(max-width:600px){.icon-collection-item>.profile-icon-mark.icon-art{width:42px;height:42px}.profile-cover h2>.profile-icon-mark.icon-art{width:21px;height:21px}}
